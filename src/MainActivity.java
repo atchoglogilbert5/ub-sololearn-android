@@ -103,6 +103,9 @@ public final class MainActivity extends Activity {
     private boolean resumed;
     private String syncError = "";
     private final Runnable retry = this::sync;
+    private TextView prepCountdown;
+    private final Runnable countdownTick = this::updatePrepCountdown;
+    private static final long PDP_PREP_DEADLINE = java.time.ZonedDateTime.of(2026, 12, 14, 13, 30, 0, 0, java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli();
 
     @Override public void onCreate(Bundle saved) {
         state = getSharedPreferences("practice", MODE_PRIVATE);
@@ -171,12 +174,14 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        updatePrepCountdown();
         sync();
     }
 
     @Override protected void onPause() {
         resumed = false;
         main.removeCallbacks(retry);
+        main.removeCallbacks(countdownTick);
         super.onPause();
     }
 
@@ -208,6 +213,8 @@ public final class MainActivity extends Activity {
     }
 
     private void screen(Runnable navigateBack) {
+        main.removeCallbacks(countdownTick);
+        prepCountdown = null;
         backAction = navigateBack;
         ScrollView scroll = new ScrollView(this);
         contentScroll=scroll;
@@ -402,6 +409,7 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         addLearnLoginWarning();
+        addProgressSyncControls();
         LinearLayout pdp = column();
         pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
@@ -764,6 +772,42 @@ public final class MainActivity extends Activity {
         sync();
     }
 
+    private void updatePrepCountdown() {
+        main.removeCallbacks(countdownTick);
+        if (prepCountdown == null) return;
+        long remaining = PDP_PREP_DEADLINE - System.currentTimeMillis();
+        if (remaining <= 0) {
+            prepCountdown.setText("0 min · Time to prepare");
+            return;
+        }
+        long minutes = (remaining + 59999L) / 60000L;
+        prepCountdown.setText(minutes + " min remaining");
+        if (resumed) main.postDelayed(countdownTick, Math.max(100L, remaining % 60000L + 50L));
+    }
+
+    private void addPrepCountdown() {
+        // This is a one-off test appointment, not a daily repeating deadline.
+        if (System.currentTimeMillis() >= PDP_PREP_DEADLINE + 4L * 60L * 60L * 1000L) return;
+        LinearLayout notice = column();
+        notice.setPadding(dp(16), dp(12), dp(16), dp(12));
+        notice.setBackground(surface(panel, 14));
+        add(notice, text("FP test · Monday, 14 December", 14, foreground, true), 0);
+        prepCountdown = text("", 30, darkMode ? 0xffff4545 : 0xffc90000, true);
+        prepCountdown.setGravity(Gravity.CENTER_HORIZONTAL);
+        add(notice, prepCountdown, 6);
+        add(notice, text("Start preparing at 13:30", 14, muted, false), 2);
+        add(notice, text("Universität Bielefeld · Hörsaal Y-0-111", 15, foreground, true), 8);
+        add(notice, text("16:00–17:15 (expected end) · 75 min", 14, foreground, false), 4);
+        add(root, notice, 10);
+        updatePrepCountdown();
+    }
+
+    private void addProgressSyncControls() {
+        add(root, syncLabel, 6);
+        connectionButton = button("Sync study progress", false, this::connect);
+        add(root, connectionButton, 6);
+    }
+
     private void showProjects() {
         tab = "Learn";
         learnPage = PROJECTS;
@@ -774,6 +818,8 @@ public final class MainActivity extends Activity {
         add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
         add(root, text(completedProjects + "/" + totalProjects + " projects completed", 16, muted, false), 8);
         add(root, progressBar(completedProjects, totalProjects), 8);
+        addPrepCountdown();
+        addProgressSyncControls();
         for (int entry:PDP_PATH) {
             if (entry>=0) addProjectCard(entry);
             else addBigProjectCard(-entry-1);
@@ -1322,13 +1368,13 @@ public final class MainActivity extends Activity {
         for (BigProjects.Project data:BigProjects.PROJECTS)
             pendingCount += Math.max(0,bigCount(data)-state.getInt(data.uploadedKey(),0));
         if (signingIn) syncLabel.setText("Waiting for GitHub authorization…");
-        else if (syncing) syncLabel.setText("Syncing with GitHub…");
+        else if (syncing) syncLabel.setText(progressSynced ? "Study progress synced · uploading solutions…" : "Syncing with GitHub…");
         else if (!syncError.isEmpty()) syncLabel.setText(syncError
             + (pendingCount > 0 ? " " + pendingCount + " saved for upload." : ""));
         else if (!connected()) syncLabel.setText(pendingCount == 0
             ? "Connect GitHub in Settings → Connections to create the project repo and upload code."
             : pendingCount + " saved for upload. Connect GitHub in Settings → Connections.");
-        else if (inProfile && progressSynced) syncLabel.setText("Study progress backed up to private GitHub repository.");
+        else if (progressSynced) syncLabel.setText("Study progress synced · @" + githubAccount);
         else if (startedProjects() == 0) syncLabel.setText("Start a PdP project in Learn to create its repository.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
         else syncLabel.setText("");
@@ -1339,7 +1385,11 @@ public final class MainActivity extends Activity {
                 connectionButton.setText(connected() ? "Sync study progress" : signingIn ? "View GitHub code" : "Connect GitHub");
                 connectionButton.setVisibility(View.VISIBLE);
                 connectionButton.setEnabled(!syncing && (!signingIn || !currentCode.isEmpty()));
-            } else connectionButton.setVisibility(retryAvailable ? View.VISIBLE : View.GONE);
+            } else {
+                connectionButton.setText(connected() ? (syncing ? "Syncing…" : "Sync study progress") : "Connect GitHub");
+                connectionButton.setVisibility(View.VISIBLE);
+                connectionButton.setEnabled(!syncing && (!signingIn || !currentCode.isEmpty()));
+            }
         }
         if (bigRepositoryButton != null) {
             BigProjects.Project data=BigProjects.PROJECTS[selectedBigProject];
@@ -1522,6 +1572,15 @@ public final class MainActivity extends Activity {
         renderSync();
     }
 
+    private void refreshStudyProgress() {
+        if (tab.equals("Settings")) refreshSettings();
+        else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
+        else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
+        else if (exercise < 0 && tab.equals("Learn") && learnPage == MODULES) showModules();
+        else if (exercise < 0 && tab.equals("Learn") && learnPage == PRACTICE) showPracticeHub();
+        else if (exercise < 0 && tab.equals("Learn") && learnPage == BIG_PROJECT) showBigProject(selectedBigProject);
+    }
+
     private void sync() {
         if (isDestroyed() || signingIn || !connected()) {
             if (!isDestroyed()) renderSync();
@@ -1534,6 +1593,7 @@ public final class MainActivity extends Activity {
         syncAgain = false;
         main.removeCallbacks(retry);
         syncing = true;
+        progressSynced = false;
         syncError = "";
         renderSync();
         worker.execute(() -> {
@@ -1547,6 +1607,15 @@ public final class MainActivity extends Activity {
                 String login = state.getString("login", "");
                 restored = github.syncProgress(login, token);
                 backedUp = true;
+                // Restore the visible progress immediately; repository uploads can take much longer.
+                final boolean downloaded = restored;
+                main.post(() -> {
+                    if (isDestroyed()) return;
+                    progressSynced = true;
+                    if (downloaded) refreshStudyProgress();
+                    renderSync();
+                });
+                restored = false;
                 Exception firstProjectFailure = null;
                 // Create one private repository for each started project, even before its first feature.
                 // Keep old repositories untouched. Per-repository upload keys migrate already completed
@@ -1642,12 +1711,7 @@ public final class MainActivity extends Activity {
                     if (tab.equals("Settings") && !refresh) refreshSettings();
                 }
                 if (refresh) {
-                    if (tab.equals("Settings")) refreshSettings();
-                    else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
-                    else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
-                    else if (exercise < 0 && tab.equals("Learn") && learnPage == MODULES) showModules();
-                    else if (exercise < 0 && tab.equals("Learn") && learnPage == PRACTICE) showPracticeHub();
-                    else if (exercise < 0 && tab.equals("Learn") && learnPage == BIG_PROJECT) showBigProject(selectedBigProject);
+                    refreshStudyProgress();
                     Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
                 }
                 renderSync();
