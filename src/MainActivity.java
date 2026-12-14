@@ -72,6 +72,9 @@ public final class MainActivity extends Activity {
     private Bitmap avatarBitmap;
     private LinearLayout root;
     private TextView syncLabel;
+    private LinearLayout learnLoginWarning;
+    private TextView learnLoginTitle;
+    private TextView learnLoginDetail;
     private TextView profileConnection;
     private TextView profileUsername;
     private Button connectionButton;
@@ -262,6 +265,9 @@ public final class MainActivity extends Activity {
         setContentView(shell);
         connectionButton = null;
         repositoryButton = null;
+        learnLoginWarning = null;
+        learnLoginTitle = null;
+        learnLoginDetail = null;
         profileConnection = null;
         profileUsername = null;
         syncLabel = text("", 15, muted, false);
@@ -378,6 +384,7 @@ public final class MainActivity extends Activity {
         learnPage = MODULES;
         exercise = -1;
         screen();
+        addLearnLoginWarning();
         add(root, text("Modules", 29, foreground, true), 0);
         settingsRow("Practice", "Review and practise project exercises", this::showPracticeHub);
         LinearLayout pdp = column();
@@ -429,6 +436,46 @@ public final class MainActivity extends Activity {
         add(root, catalog, 10);
         add(root, text("Counts reflect projects available in SoloLearn.", 12, muted, false), 8);
         renderSync();
+    }
+
+    private void addLearnLoginWarning() {
+        learnLoginWarning = column();
+        learnLoginWarning.setPadding(dp(16), dp(12), dp(16), dp(12));
+        int warning = darkMode ? 0xffffc66b : 0xff8a4c00;
+        GradientDrawable tile = surface(darkMode ? 0xff302415 : 0xfffff1d8, 14);
+        tile.setStroke(dp(1), warning);
+        learnLoginWarning.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffb74d), tile, null));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        learnLoginTitle = text("GitHub not connected", 17, warning, true);
+        row.addView(learnLoginTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(text("›", 24, warning, true));
+        add(learnLoginWarning, row, 0);
+        learnLoginDetail = text("Connect to sync your study progress.", 13, warning, false);
+        add(learnLoginWarning, learnLoginDetail, 4);
+        learnLoginWarning.setFocusable(true);
+        learnLoginWarning.setOnClickListener(v -> connect());
+        add(root, learnLoginWarning, 0);
+        // Spacing belongs to the warning so it disappears together with the warning.
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) learnLoginWarning.getLayoutParams();
+        params.bottomMargin = dp(14);
+        learnLoginWarning.setLayoutParams(params);
+        updateLearnLoginWarning();
+    }
+
+    private void updateLearnLoginWarning() {
+        if (learnLoginWarning == null) return;
+        boolean loggedIn = connected();
+        learnLoginWarning.setVisibility(loggedIn ? View.GONE : View.VISIBLE);
+        if (loggedIn) return;
+        String title = signingIn ? "GitHub authorization pending" : "GitHub not connected";
+        String detail = signingIn
+            ? (currentCode.isEmpty() ? "Starting sign-in…" : "Tap to view your authorization code.")
+            : (!syncError.isEmpty() ? syncError + " Tap to retry." : "Tap to connect and sync your study progress.");
+        learnLoginTitle.setText(title);
+        learnLoginDetail.setText(detail);
+        learnLoginWarning.setContentDescription(title + ". " + detail);
+        learnLoginWarning.setEnabled(!signingIn || !currentCode.isEmpty());
     }
 
     private void showPracticeHub() {
@@ -944,6 +991,7 @@ public final class MainActivity extends Activity {
     }
 
     private void renderSync() {
+        updateLearnLoginWarning();
         String githubAccount = state.getString("login", "");
         boolean inProfile = profileConnection != null;
         if (inProfile) {
