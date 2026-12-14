@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private Button repositoryButton;
     private String tab = "Learn";
     private int learnPage = MODULES;
+    private int selectedProject = 0;
     private int stage;
     private int stepIndex;
     private int exercise = -1;
@@ -134,7 +135,8 @@ public final class MainActivity extends Activity {
         openTab(savedTab);
         if (saved != null && tab.equals("Learn")) {
             int restoredPage = saved.getInt("learnPage", MODULES);
-            if (restoredPage == MAP && projectStarted()) showMap();
+            selectedProject = Math.max(0, Math.min(Exercises.PROJECTS.length-1, saved.getInt("selectedProject", 0)));
+            if (restoredPage == MAP) showMap();
             else if ("Practice".equals(savedTab) || restoredPage == PRACTICE) showPracticeHub();
             else if (restoredPage == PROJECTS) showProjects();
         }
@@ -151,6 +153,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("tab", tab);
         out.putInt("learnPage", learnPage);
+        out.putInt("selectedProject", selectedProject);
         out.putInt("settingsPage", settingsPage);
     }
 
@@ -392,14 +395,14 @@ public final class MainActivity extends Activity {
         LinearLayout pdpRow = new LinearLayout(this);
         pdpRow.setGravity(Gravity.CENTER_VERTICAL);
         int pdpDone = pdpCompletedProjects();
-        int pdpStatus = moduleStatusColor(pdpDone, 1);
+        int pdpStatus = moduleStatusColor(pdpDone, Exercises.PROJECTS.length);
         TextView pdpTitle = text("Prinzipien der Programmierung", 17, pdpStatus, true);
         pdpRow.addView(pdpTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        pdpRow.addView(text(pdpDone + "/1", 16, pdpStatus, true));
+        pdpRow.addView(text(pdpDone + "/" + Exercises.PROJECTS.length, 16, pdpStatus, true));
         pdpRow.addView(text("  ›", 24, pdpStatus, false));
         add(pdp, pdpRow, 0);
         add(pdp, text("Projects completed", 12, muted, false), 4);
-        pdp.setContentDescription("Prinzipien der Programmierung, " + pdpCompletedProjects() + " of 1 projects completed");
+        pdp.setContentDescription("Prinzipien der Programmierung, " + pdpCompletedProjects() + " of " + Exercises.PROJECTS.length + " projects completed");
         pdp.setFocusable(true);
         pdp.setOnClickListener(v -> showProjects());
         add(root, pdp, 18);
@@ -483,13 +486,11 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen(this::showModules);
         add(root, text("Practice", 29, foreground, true), 0);
-        if (!projectStarted()) {
-            add(root, text("Start a project to practise its exercises.", 15, muted, false), 12);
-            add(root, button("Find a project in Learn", true, this::showModules), 12);
-        } else {
-            for (int i = 0; i < Exercises.TITLES.length; i++) {
-                final int index = i;
-                add(root, button(Exercises.TITLES[i], !complete(i), () -> showExercise(index)), 12);
+        for (int p = 0; p < Exercises.PROJECTS.length; p++) {
+            Exercises.Project project = Exercises.PROJECTS[p];
+            add(root, text(project.title, 20, foreground, true), 18);
+            for (int index : project.features) {
+                add(root, button(Exercises.TITLES[index] + (complete(index) ? " ✓" : ""), !complete(index), () -> showExercise(index)), 8);
             }
         }
         renderSync();
@@ -500,10 +501,42 @@ public final class MainActivity extends Activity {
         return completed >= total ? green : errorColor;
     }
 
+    private int projectCompletedFeatures(int project) {
+        int count=0;
+        for (int i : Exercises.PROJECTS[project].features) if (complete(i)) count++;
+        return count;
+    }
+
+    private boolean projectHasStarted(int project) {
+        if (project == 0 && projectStarted()) return true;
+        if (state.getBoolean("pdp_project_started:" + Exercises.PROJECTS[project].id, false)) return true;
+        for (int i : Exercises.PROJECTS[project].features) if (stepComplete(i, 0)) return true;
+        return false;
+    }
+
+    private int startedProjects() {
+        int count=0;
+        for (int i=0; i<Exercises.PROJECTS.length; i++) if (projectHasStarted(i)) count++;
+        return count;
+    }
+
     private int pdpCompletedProjects() {
-        if (Exercises.TITLES.length == 0) return 0;
-        for (int i = 0; i < Exercises.TITLES.length; i++) if (!complete(i)) return 0;
-        return 1;
+        int count=0;
+        for (int p=0; p<Exercises.PROJECTS.length; p++)
+            if (projectCompletedFeatures(p)==Exercises.PROJECTS[p].features.length) count++;
+        return count;
+    }
+
+    private void startProject(int p) {
+        SharedPreferences.Editor editor=state.edit().putBoolean("pdp_project_started:" + Exercises.PROJECTS[p].id, true);
+        if (p==0) editor.putBoolean("library_started", true);
+        if (!editor.commit()) {
+            Toast.makeText(this, "Could not save your project. Try again.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        selectedProject=p;
+        showMap();
+        sync();
     }
 
     private void showProjects() {
@@ -511,43 +544,40 @@ public final class MainActivity extends Activity {
         learnPage = PROJECTS;
         exercise = -1;
         screen(this::showModules);
-        int completed = 0;
-        int total = Exercises.TITLES.length;
-        for (int i = 0; i < total; i++) if (complete(i)) completed++;
-        // PdP currently has one implemented project, Library Management.
-        int totalProjects = 1;
+        int totalProjects = Exercises.PROJECTS.length;
         int completedProjects = pdpCompletedProjects();
         add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
-        add(root, text(completedProjects + "/" + totalProjects + " projects completed",
-            16, muted, false), 8);
+        add(root, text(completedProjects + "/" + totalProjects + " projects completed", 16, muted, false), 8);
         add(root, progressBar(completedProjects, totalProjects), 8);
-        String status = completed + " of " + total + " features completed";
+        add(root, text("Library Management", 20, foreground, true), 18);
+        addProjectCard(0);
+        for (int sheet=1; sheet<=4; sheet++) {
+            add(root, text("FP · Übungszettel " + sheet, 20, foreground, true), 22);
+            for (int p=1; p<totalProjects; p++)
+                if (Integer.parseInt(Exercises.PROJECTS[p].id.substring(2,4))==sheet) addProjectCard(p);
+        }
+        renderSync();
+    }
+
+    private void addProjectCard(int p) {
+        Exercises.Project data=Exercises.PROJECTS[p];
+        int done=projectCompletedFeatures(p), total=data.features.length;
         LinearLayout project = column();
         project.setPadding(dp(18), dp(15), dp(18), dp(15));
         GradientDrawable tile = surface(panel, 16);
         tile.setStroke(dp(1), routeColor);
         project.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), tile, null));
-        project.setContentDescription("Library Management, " + status + ", "
-            + (projectStarted() ? "Open feature map" : "Start project"));
+        project.setContentDescription(data.title + ", " + done + " of " + total + " features completed");
         project.setFocusable(true);
-        project.setOnClickListener(view -> {
-            if (!projectStarted() && !state.edit().putBoolean("library_started", true).commit()) {
-                Toast.makeText(this, "Could not save your project. Try again.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            showMap();
-            sync();
-        });
-        LinearLayout titleRow = new LinearLayout(this);
+        project.setOnClickListener(v -> startProject(p));
+        LinearLayout titleRow=new LinearLayout(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        titleRow.addView(text("Library Management", 22, foreground, true),
-            new LinearLayout.LayoutParams(0, -2, 1));
-        titleRow.addView(text("›", 28, blue, false));
-        add(project, titleRow, 0);
-        add(project, text(status, 14, muted, false), 3);
-        add(project, progressBar(completed, total), 8);
-        add(root, project, 18);
-        renderSync();
+        titleRow.addView(text(data.title, 20, foreground, true),new LinearLayout.LayoutParams(0,-2,1));
+        titleRow.addView(text(done + "/" + total + " ›",16,moduleStatusColor(done,total),true));
+        add(project,titleRow,0);
+        add(project,text(data.sheet(),12,muted,false),3);
+        add(project,progressBar(done,total),8);
+        add(root,project,10);
     }
 
     private ProgressBar progressBar(int completed, int total) {
@@ -565,15 +595,17 @@ public final class MainActivity extends Activity {
         learnPage = MAP;
         exercise = -1;
         screen(this::showProjects);
-        TextView section = text("PDP · SHEET 3", 11, blue, true);
+        Exercises.Project data = Exercises.PROJECTS[selectedProject];
+        TextView section = text(data.sheet(), 11, blue, true);
         section.setLetterSpacing(.10f);
         add(root, section, 0);
-        add(root, text("Library Management", 29, foreground, true), 7);
-        add(root, text("Build a typed media catalogue, one feature at a time.", 15, muted, false), 6);
-        boolean[] completed = new boolean[Exercises.TITLES.length];
+        add(root, text(data.title, 29, foreground, true), 7);
+        boolean[] completed = new boolean[data.features.length];
+        String[] names = new String[data.features.length];
         int count = 0;
-        for (int index = 0; index < Exercises.TITLES.length; index++) {
-            completed[index] = complete(index);
+        for (int index = 0; index < data.features.length; index++) {
+            names[index] = Exercises.TITLES[data.features[index]];
+            completed[index] = complete(data.features[index]);
             if (completed[index]) count++;
         }
         ProgressBar progress = progressBar(count, completed.length);
@@ -583,7 +615,7 @@ public final class MainActivity extends Activity {
         progressDetails.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         progressDetails.addView(text(count * 100 / completed.length + "%", 12, muted, false));
         add(root, progressDetails, 4);
-        PracticeMap map = new PracticeMap(this, completed, green, foreground, muted, background, darkMode, this::showExercise);
+        PracticeMap map = new PracticeMap(this, names, completed, green, foreground, muted, background, darkMode, i -> showExercise(data.features[i]));
         LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(-1, -2);
         mapParams.gravity = Gravity.CENTER_HORIZONTAL;
         mapParams.topMargin = dp(16);
@@ -625,7 +657,7 @@ public final class MainActivity extends Activity {
         for (String company : COMPANIES) if (state.getBoolean("applied:" + company, false)) applications++;
         LinearLayout counts = new LinearLayout(this);
         addProfileMetric(counts, features, "Features implemented");
-        addProfileMetric(counts, projectStarted() ? 1 : 0, "Projects\nstarted");
+        addProfileMetric(counts, startedProjects(), "Projects\nstarted");
         addProfileMetric(counts, applications, "Companies applied to");
         add(root, counts, 16);
         add(root, text("Settings", 24, foreground, true), 24);
@@ -960,7 +992,10 @@ public final class MainActivity extends Activity {
         add(root, code(step.starter), 10);
         TextView feedback = text("", 15, errorColor, false);
         Runnable pass = () -> {
-            SharedPreferences.Editor progress = state.edit().putBoolean(stepKey(index, currentStep), true);
+            int project = Exercises.projectOf(index);
+            SharedPreferences.Editor progress = state.edit().putBoolean(stepKey(index, currentStep), true)
+                .putBoolean("pdp_project_started:" + Exercises.PROJECTS[project].id, true);
+            if (project == 0) progress.putBoolean("library_started", true);
             if (last) progress.putString("pdp_solution" + index, Exercises.source(index));
             if (!progress.commit()) {
                 feedback.setText("Could not save your step. Try again.");
@@ -1008,7 +1043,7 @@ public final class MainActivity extends Activity {
             ? "Connect GitHub in Settings → Connections to create the project repo and upload code."
             : pendingCount + " saved for upload. Connect GitHub in Settings → Connections.");
         else if (inProfile && progressSynced) syncLabel.setText("Study progress backed up to private GitHub repository.");
-        else if (!projectStarted()) syncLabel.setText("Start Library Management in Learn to create its repo.");
+        else if (startedProjects() == 0) syncLabel.setText("Start a PdP project in Learn to create its repository.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
         else syncLabel.setText("");
         syncLabel.setVisibility(syncLabel.length() == 0 ? View.GONE : View.VISIBLE);
@@ -1209,7 +1244,7 @@ public final class MainActivity extends Activity {
                 if (github.syncPhoto(state.getString("login", ""), token, profilePhoto))
                     restoredPhoto = profilePhoto.load();
                 backedUp = true;
-                if (projectStarted()) {
+                if (startedProjects() > 0) {
                 String repo = github.ensureRepo(state.getString("login", ""), state.getString("repo", ""), token);
                 state.edit().putBoolean("repoReady", true).apply();
                 for (int i = 0; i < Exercises.TITLES.length; i++) {

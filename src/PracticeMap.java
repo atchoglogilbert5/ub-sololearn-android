@@ -17,17 +17,19 @@ import android.graphics.Typeface;
 import java.util.function.IntConsumer;
 
 final class PracticeMap extends FrameLayout {
-    private final View[] markers = new View[Exercises.TITLES.length];
+    private final View[] markers;
     private final Paint shoulder;
     private final Paint edge;
     private final Paint asphalt;
     private final Paint lane;
     private final Path path = new Path();
 
-    PracticeMap(Context context, boolean[] completed, int green, int text, int muted, int background, boolean darkMode,
+    PracticeMap(Context context, String[] names, boolean[] completed, int green, int text, int muted, int background, boolean darkMode,
             IntConsumer onSelect) {
         super(context);
-        boolean finished = completed[0] && completed[1];
+        markers = new View[completed.length];
+        boolean finished = completed.length > 0;
+        for (boolean value : completed) finished &= value;
         shoulder = roadPaint(29, darkMode ? (finished ? 0xff122415 : 0xff101f36) : 0x00000000);
         edge = roadPaint(22, darkMode ? (finished ? 0xff3d7333 : 0xff315987) : (finished ? 0xff8bc879 : 0xffafc9e6));
         asphalt = roadPaint(18, darkMode ? (finished ? 0xff162f20 : 0xff14253e) : background);
@@ -54,7 +56,7 @@ final class PracticeMap extends FrameLayout {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setOnClickListener(view -> onSelect.accept(step));
             row.setFocusable(true);
-            row.setContentDescription(Exercises.TITLES[i] + ", " + subtitle);
+            row.setContentDescription(names[i] + ", " + subtitle);
             row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22428aff),
                 null, shape(0xffffffff, 16)));
             rows.addView(row, new LinearLayout.LayoutParams(-1, dp(112)));
@@ -80,7 +82,7 @@ final class PracticeMap extends FrameLayout {
             labels.setGravity(right ? Gravity.RIGHT : Gravity.LEFT);
             labels.setPadding(0, dp(3), 0, dp(3));
             labels.setBackgroundColor(background);
-            TextView title = label(Exercises.TITLES[i], 15, text, true);
+            TextView title = label(names[i], 15, text, true);
             TextView status = label(subtitle, 12, muted, false);
             title.setMaxWidth(dp(160));
             status.setMaxWidth(dp(160));
@@ -108,18 +110,17 @@ final class PracticeMap extends FrameLayout {
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
-        View first = markers[0];
-        View last = markers[markers.length - 1];
-        View firstRow = (View) first.getParent();
-        View lastRow = (View) last.getParent();
-        float startX = first.getX() + first.getWidth() / 2f;
-        float startY = firstRow.getY() + firstRow.getHeight() / 2f;
-        float endX = last.getX() + last.getWidth() / 2f;
-        float endY = lastRow.getY() + lastRow.getHeight() / 2f;
-        float rise = (endY - startY) * .49f;
+        if (markers.length < 2) { super.dispatchDraw(canvas); return; }
         path.reset();
-        path.moveTo(startX, startY);
-        path.cubicTo(startX, startY + rise, endX, endY - rise, endX, endY);
+        for (int i=0; i<markers.length-1; i++) {
+            View first=markers[i], last=markers[i+1];
+            View firstRow=(View)first.getParent(), lastRow=(View)last.getParent();
+            float startX=first.getX()+first.getWidth()/2f, endX=last.getX()+last.getWidth()/2f;
+            float startY=firstRow.getY()+firstRow.getHeight()/2f, endY=lastRow.getY()+lastRow.getHeight()/2f;
+            float rise=(endY-startY)*.49f;
+            if (i==0) path.moveTo(startX,startY);
+            path.cubicTo(startX,startY+rise,endX,endY-rise,endX,endY);
+        }
         canvas.drawPath(path, shoulder);
         canvas.drawPath(path, edge);
         canvas.drawPath(path, asphalt);

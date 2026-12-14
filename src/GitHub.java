@@ -164,6 +164,8 @@ final class GitHub {
         String before = remote.toString();
         JSONObject steps = remote.getJSONObject("completedSteps");
         boolean started = remote.optBoolean("libraryStarted") || settings.getBoolean("library_started", false);
+        JSONObject projects = remote.optJSONObject("startedProjects");
+        if (projects == null) projects = new JSONObject();
         boolean restored = false;
         SharedPreferences.Editor editor = settings.edit();
         for (int i = 0; i < Exercises.FILES.length; i++) {
@@ -176,7 +178,11 @@ final class GitHub {
             int cloud = Math.max(0, steps.optInt(Exercises.FILES[i], 0));
             int merged = Math.max(local, cloud);
             steps.put(Exercises.FILES[i], merged);
-            if (merged > 0) started = true;
+            if (merged > 0) {
+                int p = Exercises.projectOf(i);
+                projects.put(Exercises.PROJECTS[p].id, true);
+                if (p == 0) started = true;
+            }
             if (cloud > local) {
                 restored = true;
                 for (int j = 0; j < Math.min(cloud, length); j++)
@@ -189,6 +195,14 @@ final class GitHub {
             editor.putBoolean("library_started", true);
             restored = true;
         }
+        for (int p=0; p<Exercises.PROJECTS.length; p++) {
+            String id=Exercises.PROJECTS[p].id, key="pdp_project_started:" + id;
+            boolean local=settings.getBoolean(key,false);
+            boolean merged=local || projects.optBoolean(id) || (p==0 && started);
+            if (merged) projects.put(id,true);
+            if (merged && !local) { editor.putBoolean(key,true); restored=true; }
+        }
+        remote.put("startedProjects", projects);
         if (restored && !editor.commit()) throw new IOException("Could not save restored study progress.");
         remote.put("libraryStarted", started);
         if (sha == null || !before.equals(remote.toString())) {
