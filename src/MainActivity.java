@@ -540,7 +540,8 @@ public final class MainActivity extends Activity {
         add(root, text("Settings", 24, foreground, true), 24);
         settingsRow("Connections", connected() ? "GitHub connected · Gmail" : "GitHub · Gmail", this::showConnections);
         settingsRow("Display", displayName(), this::showDisplay);
-        add(root, button("APK Artifacts", false, this::openApkArtifacts), 18);
+        add(root, text("Quick links", 20, foreground, true), 24);
+        settingsRow("Artifacts", "Download APK builds", this::openApkArtifacts);
         renderSync();
     }
 
