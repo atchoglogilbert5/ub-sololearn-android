@@ -36,10 +36,13 @@ final class BigProjects {
     // Add each module's independently authored, buildable program here.
     static final Project[] PROJECTS = catalogue();
     private static Project[] catalogue() {
-        Project[] practice=PracticePdp.create();
-        Project[] projects=new Project[practice.length+1];
-        projects[0]=CapstonePdp.create(); // Keep the existing capstone index and repository.
-        System.arraycopy(practice,0,projects,1,practice.length);
+        Project[] active=RevisionPdp.create();
+        Project[] legacy=PracticePdp.create();
+        // Keep legacy progress and pending commits syncable, without including old builds
+        // in the curriculum. Revised projects use independent repository names.
+        Project[] projects=java.util.Arrays.copyOf(active,active.length+legacy.length+1);
+        projects[active.length]=CapstonePdp.create();
+        System.arraycopy(legacy,0,projects,active.length+1,legacy.length);
         return projects;
     }
     private BigProjects() {}

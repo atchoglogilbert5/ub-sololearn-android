@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
     private static final int BIG_PROJECT = 4;
     // Nonnegative entries identify Learn projects. Negative entries identify Practice/Capstone.
     // Order matches the four exercise groups, without showing material references to the learner.
-    private static final int[] PDP_PATH = {1,2,3,4,5,6,18,-2,7,8,9,10,19,-3,0,11,12,13,20,-4,14,15,16,17,21,-5,-1};
+    private static final int[] PDP_PATH = {1,2,3,4,5,6,-2,7,8,9,10,-3,0,11,12,13,-4,14,15,16,17,-5,-1};
     private int selectedBigProject = 0;
     private Button bigRepositoryButton;
     private static final int PICK_PROFILE_PHOTO = 32;
@@ -732,14 +732,17 @@ public final class MainActivity extends Activity {
 
     private int startedProjects() {
         int count=0;
-        for (int i=0; i<Exercises.PROJECTS.length; i++) if (projectHasStarted(i)) count++;
+        for (int entry:PDP_PATH) {
+            if (entry>=0 && projectHasStarted(entry)) count++;
+            if (entry<0 && state.getBoolean(BigProjects.PROJECTS[-entry-1].startKey(),false)) count++;
+        }
         return count;
     }
 
     private int pdpCompletedProjects() {
         int count=0;
-        for (int p=0; p<Exercises.PROJECTS.length; p++)
-            if (projectCompletedFeatures(p)==Exercises.PROJECTS[p].features.length) count++;
+        for (int entry:PDP_PATH)
+            if (entry>=0 && pathComplete(entry)) count++;
         return count;
     }
 
