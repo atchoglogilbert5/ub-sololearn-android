@@ -38,8 +38,8 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String[] TABS = {"Work", "Learn", "Settings"};
-    private static final int[] TAB_ICONS = {1, 2, 4};
+    private static final String[] TABS = {"Work", "Events", "Learn", "Settings"};
+    private static final int[] TAB_ICONS = {1, 7, 2, 4};
     private static final String[] OTHER_MODULES = {
         "Mathematik I", "Formale Logik", "Robotik", "Data Science",
         "KI Part 1", "Rechnerarchitektur", "Computing Devices", "Datenbanken"
@@ -105,6 +105,9 @@ public final class MainActivity extends Activity {
     private final Runnable retry = this::sync;
     private TextView prepCountdown;
     private final Runnable countdownTick = this::updatePrepCountdown;
+    private final java.util.ArrayList<TextView> eventClocks = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Long> eventDeadlines = new java.util.ArrayList<>();
+    private final Runnable eventTick = this::updateEventClocks;
     private static final long PDP_PREP_DEADLINE = java.time.ZonedDateTime.of(2026, 12, 14, 13, 30, 0, 0, java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli();
 
     @Override public void onCreate(Bundle saved) {
@@ -175,6 +178,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         updatePrepCountdown();
+        updateEventClocks();
         sync();
     }
 
@@ -182,6 +186,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         main.removeCallbacks(retry);
         main.removeCallbacks(countdownTick);
+        main.removeCallbacks(eventTick);
         super.onPause();
     }
 
@@ -214,6 +219,9 @@ public final class MainActivity extends Activity {
 
     private void screen(Runnable navigateBack) {
         main.removeCallbacks(countdownTick);
+        main.removeCallbacks(eventTick);
+        eventClocks.clear();
+        eventDeadlines.clear();
         prepCountdown = null;
         backAction = navigateBack;
         ScrollView scroll = new ScrollView(this);
@@ -368,6 +376,9 @@ public final class MainActivity extends Activity {
                 addCompany(COMPANIES[2], "Software development",
                     "https://jobs.fraunhofer.de/job/Dortmund-Werkstudent-Softwareentwicklung-%26amp%3B-Machine-Learning-%28all-genders%29-44147/1465429033/");
                 break;
+            case "Events":
+                showEvents();
+                return;
             case "Settings":
                 showSettings();
                 return;
@@ -376,6 +387,138 @@ public final class MainActivity extends Activity {
                 return;
         }
         renderSync();
+    }
+
+    private static final java.time.ZoneId EVENT_ZONE = java.time.ZoneId.of("Europe/Berlin");
+    private static final java.time.format.DateTimeFormatter EVENT_INPUT =
+        java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT);
+    private static final java.time.format.DateTimeFormatter EVENT_DATE =
+        java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM uuuu", java.util.Locale.ENGLISH);
+    private static final java.time.format.DateTimeFormatter EVENT_TIME =
+        java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+    private static long eventMillis(String value) {
+        return java.time.LocalDateTime.parse(value.trim(), EVENT_INPUT).atZone(EVENT_ZONE).toInstant().toEpochMilli();
+    }
+    private static String eventInput(long millis) {
+        return EVENT_INPUT.format(java.time.Instant.ofEpochMilli(millis).atZone(EVENT_ZONE));
+    }
+    private org.json.JSONArray events() {
+        try {
+            if (state.contains("study_events")) return new org.json.JSONArray(state.getString("study_events","[]"));
+            JSONObject test = new JSONObject().put("id","pdp-fp-test-20261214")
+                .put("title","PdP · Functional programming test").put("type","Test")
+                .put("location","Universität Bielefeld · Hörsaal Y-0-111")
+                .put("start",eventMillis("2026-12-14 16:00"))
+                .put("end",eventMillis("2026-12-14 17:15"))
+                .put("prep",PDP_PREP_DEADLINE).put("estimatedEnd",true);
+            org.json.JSONArray list = new org.json.JSONArray().put(test);
+            state.edit().putString("study_events",list.toString()).commit();
+            return list;
+        } catch (Exception invalid) { return new org.json.JSONArray(); }
+    }
+    private boolean saveEventList(org.json.JSONArray list) {
+        if (state.edit().putString("study_events",list.toString()).commit()) return true;
+        Toast.makeText(this,"Could not save event.",Toast.LENGTH_SHORT).show();
+        return false;
+    }
+    private void updateEventClocks() {
+        main.removeCallbacks(eventTick);
+        long now = System.currentTimeMillis();
+        for (int i=0;i<eventClocks.size();i++) {
+            long left = eventDeadlines.get(i)-now;
+            eventClocks.get(i).setText(left<=0 ? "0 min · Time to prepare" : ((left+59999L)/60000L)+" min remaining");
+        }
+        if (resumed && !eventClocks.isEmpty()) main.postDelayed(eventTick,1000L);
+    }
+    private void showEvents() {
+        tab="Events";
+        exercise=-1;
+        screen();
+        add(root,text("Events",29,foreground,true),0);
+        add(root,text("Tests, exams and important dates",15,muted,false),6);
+        add(root,button("+ Add event",true,() -> editEvent(null)),14);
+        org.json.JSONArray list=events();
+        java.util.ArrayList<JSONObject> ordered=new java.util.ArrayList<>();
+        for(int i=0;i<list.length();i++) { JSONObject e=list.optJSONObject(i); if(e!=null) ordered.add(e); }
+        ordered.sort((a,b) -> Long.compare(a.optLong("start"),b.optLong("start")));
+        long now=System.currentTimeMillis();
+        boolean upcoming=false, past=false;
+        for(JSONObject e:ordered) if(e.optLong("end")>=now) {
+            if(!upcoming) {add(root,text("Upcoming",20,foreground,true),20);upcoming=true;}
+            addEventCard(e,now);
+        }
+        if(!upcoming) add(root,text("No upcoming events. Add your next test or exam.",15,muted,false),18);
+        for(int i=ordered.size()-1;i>=0;i--) {
+            JSONObject e=ordered.get(i);
+            if(e.optLong("end")>=now) continue;
+            if(!past) {add(root,text("Past events",20,foreground,true),20);past=true;}
+            addEventCard(e,now);
+        }
+        updateEventClocks();
+        renderSync();
+    }
+    private void addEventCard(JSONObject e,long now) {
+        LinearLayout tile=column();
+        tile.setBackground(surface(panel,16));
+        tile.setPadding(dp(16),dp(14),dp(16),dp(14));
+        long start=e.optLong("start"), end=e.optLong("end"), prep=e.optLong("prep");
+        java.time.ZonedDateTime from=java.time.Instant.ofEpochMilli(start).atZone(EVENT_ZONE);
+        java.time.ZonedDateTime to=java.time.Instant.ofEpochMilli(end).atZone(EVENT_ZONE);
+        add(tile,text(e.optString("type","Event").toUpperCase(java.util.Locale.ROOT),12,blue,true),0);
+        add(tile,text(e.optString("title"),20,foreground,true),5);
+        String endLabel=from.toLocalDate().equals(to.toLocalDate())?EVENT_TIME.format(to):EVENT_DATE.format(to)+" "+EVENT_TIME.format(to);
+        add(tile,text(EVENT_DATE.format(from)+" · "+EVENT_TIME.format(from)+"–"+endLabel+(e.optBoolean("estimatedEnd")?" (expected end)":""),15,foreground,false),6);
+        if(!e.optString("location").isEmpty()) add(tile,text(e.optString("location"),14,muted,false),4);
+        if(prep>0 && end>=now) {
+            TextView counter=text("",26,darkMode?0xffff4545:0xffc90000,true);
+            eventClocks.add(counter);eventDeadlines.add(prep);
+            add(tile,counter,8);
+            add(tile,text("Prepare at "+EVENT_INPUT.format(java.time.Instant.ofEpochMilli(prep).atZone(EVENT_ZONE)),13,muted,false),2);
+        } else if(end<now) add(tile,text("Past",13,muted,false),6);
+        else if(start<=now) add(tile,text("In progress",13,green,true),6);
+        add(tile,button("Edit event",false,() -> editEvent(e)),8);
+        add(root,tile,10);
+    }
+    private android.widget.EditText eventField(LinearLayout form,String label,String initial,String hint) {
+        add(form,text(label,13,foreground,true),9);
+        android.widget.EditText field=new android.widget.EditText(this);
+        field.setSingleLine(true);field.setTextColor(foreground);field.setHintTextColor(muted);
+        field.setTextSize(15);field.setHint(hint);field.setText(initial);
+        add(form,field,2);return field;
+    }
+    private void editEvent(JSONObject existing) {
+        final boolean editing=existing!=null;
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(16));scroll.addView(form);
+        android.widget.EditText title=eventField(form,"Title",editing?existing.optString("title"):"","e.g. Mathematics exam");
+        android.widget.EditText type=eventField(form,"Type",editing?existing.optString("type"):"Exam","Test, exam, deadline...");
+        android.widget.EditText location=eventField(form,"Location",editing?existing.optString("location"):"","Campus / room");
+        android.widget.EditText start=eventField(form,"Start (German time)",editing?eventInput(existing.optLong("start")):"","YYYY-MM-DD HH:mm");
+        android.widget.EditText end=eventField(form,"End (German time)",editing?eventInput(existing.optLong("end")):"","YYYY-MM-DD HH:mm");
+        android.widget.EditText prep=eventField(form,"Prepare at (optional)",editing&&existing.optLong("prep")>0?eventInput(existing.optLong("prep")):"","YYYY-MM-DD HH:mm");
+        CheckBox estimated=new CheckBox(this);estimated.setText("End time is estimated");estimated.setTextColor(foreground);estimated.setChecked(editing&&existing.optBoolean("estimatedEnd"));add(form,estimated,6);
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(editing?"Edit event":"Add event").setView(scroll).setPositiveButton("Save",null).setNegativeButton("Cancel",null);
+        if(editing) builder.setNeutralButton("Delete",(dialog,which)->new AlertDialog.Builder(this).setTitle("Delete event?").setMessage(existing.optString("title")).setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{
+            org.json.JSONArray old=events(), next=new org.json.JSONArray();
+            for(int i=0;i<old.length();i++) {JSONObject e=old.optJSONObject(i);if(e!=null&&!existing.optString("id").equals(e.optString("id")))next.put(e);}
+            if(saveEventList(next))showEvents();
+        }).show());
+        AlertDialog dialog=builder.create();dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try {
+                String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Enter a title");return;}
+                long from=eventMillis(start.getText().toString()),to=eventMillis(end.getText().toString());
+                if(to<from){end.setError("End must be after start");return;}
+                String pre=prep.getText().toString().trim();long ready=pre.isEmpty()?0:eventMillis(pre);
+                if(ready>from){prep.setError("Preparation must be before start");return;}
+                String id=editing?existing.optString("id"):UUID.randomUUID().toString();
+                JSONObject record=new JSONObject().put("id",id).put("title",name).put("type",type.getText().toString().trim())
+                    .put("location",location.getText().toString().trim()).put("start",from).put("end",to).put("prep",ready).put("estimatedEnd",estimated.isChecked());
+                org.json.JSONArray old=events(),next=new org.json.JSONArray();
+                for(int i=0;i<old.length();i++){JSONObject e=old.optJSONObject(i);if(e!=null&&!id.equals(e.optString("id")))next.put(e);}
+                next.put(record);if(saveEventList(next)){dialog.dismiss();showEvents();}
+            } catch(Exception invalid){Toast.makeText(this,"Use valid dates: YYYY-MM-DD HH:mm",Toast.LENGTH_LONG).show();}
+        });
     }
 
     private boolean complete(int index) {
