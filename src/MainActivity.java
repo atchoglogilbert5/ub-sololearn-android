@@ -47,6 +47,8 @@ public final class MainActivity extends Activity {
     private static final int MAP = 2;
     private static final int PICK_PROFILE_PHOTO = 32;
     private static final String[] COMPANIES = {"adesso", "Capgemini", "Fraunhofer ISST"};
+    private Typeface gamingFont;
+    private Typeface codingFont;
     private int background;
     private int panel;
     private int foreground;
@@ -86,6 +88,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        gamingFont = loadFont("oxanium", Typeface.create("sans-serif-condensed", Typeface.NORMAL));
+        codingFont = loadFont("jetbrains_mono", Typeface.MONOSPACE);
         background = 0xff000000;
         panel = 0xff0e1725;
         foreground = 0xfff5f5f5;
@@ -199,6 +203,8 @@ public final class MainActivity extends Activity {
         TextView appTitle = text("SoloLearn", 21, foreground, true);
         appTitle.setGravity(Gravity.CENTER);
         appTitle.setSingleLine(true);
+        appTitle.setTypeface(weightedFont(gamingFont, true));
+        appTitle.setLetterSpacing(0.055f);
         header.addView(appTitle, new LinearLayout.LayoutParams(0, dp(44), 1));
         View headerBalance = new View(this);
         headerBalance.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -249,12 +255,27 @@ public final class MainActivity extends Activity {
         parent.addView(view, params);
     }
 
+    private Typeface loadFont(String name, Typeface fallback) {
+        try {
+            int id = getResources().getIdentifier(name, "font", getPackageName());
+            return id == 0 ? fallback : getResources().getFont(id);
+        } catch (RuntimeException unavailable) {
+            return fallback;
+        }
+    }
+
+    private Typeface weightedFont(Typeface face, boolean bold) {
+        if (android.os.Build.VERSION.SDK_INT >= 28)
+            return Typeface.create(face, bold ? 700 : 400, false);
+        return Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL);
+    }
+
     private TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setTypeface(weightedFont(size >= 20 ? gamingFont : codingFont, bold));
         return view;
     }
 
@@ -262,6 +283,7 @@ public final class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(label);
         button.setTextSize(15);
+        button.setTypeface(weightedFont(gamingFont, true));
         button.setAllCaps(false);
         button.setMinHeight(dp(52));
         button.setTextColor(primary ? buttonInk : foreground);
@@ -324,6 +346,7 @@ public final class MainActivity extends Activity {
         add(root, listing, 12);
         add(listing, button(company + " · " + role, false, () -> open(link)), 0);
         CheckBox applied = new CheckBox(this);
+        applied.setTypeface(weightedFont(codingFont, false));
         applied.setText("Application submitted");
         applied.setTextColor(foreground);
         applied.setContentDescription(company + ", application submitted");
@@ -677,7 +700,7 @@ public final class MainActivity extends Activity {
 
     private TextView code(String value) {
         TextView snippet = text(value, 15, 0xffb5d8ff, false);
-        snippet.setTypeface(Typeface.MONOSPACE);
+        snippet.setTypeface(weightedFont(codingFont, false));
         snippet.setPadding(dp(13), dp(12), dp(13), dp(12));
         snippet.setBackground(surface(panel, 12));
         return snippet;

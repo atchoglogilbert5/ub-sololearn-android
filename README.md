@@ -27,3 +27,7 @@ Optionally set the public repository Actions variable `UB_OAUTH_CLIENT_ID` to yo
 Sync from Settings or sign in to back up your selected profile picture (JPEG, up to 512 pixels per side). The same account restores the cloud picture on a fresh install. Newly selected local photos replace the cloud copy; otherwise the cloud copy is restored if different. Previous versions may remain in private Git history. Do not make the progress repository public.
 
 Version 0.4.6 updates Home to an open house outline and replaces the Profile navigation tab with a Settings gear. Existing photo, metrics, and account controls remain available in Settings.
+
+## Typography (0.4.10)
+
+Oxanium is used for headings and controls, JetBrains Mono for body text and code. Both fonts are bundled for offline use under the SIL Open Font License 1.1; license notices are in `res/raw`. System font fallbacks remain available.
