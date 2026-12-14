@@ -29,7 +29,7 @@ final class NavigationIcon extends View {
                 line(4, 14, 14.5f, 14);
                 break;
             case 2:
-                line(4, 4, 12, 20, 20, 4);
+                brain();
                 break;
             case 3:
                 line(4, 20, 20, 4);
@@ -48,6 +48,22 @@ final class NavigationIcon extends View {
                 line(4, 12, 21, 12);
                 break;
         }
+    }
+
+    private void brain() {
+        // Mirrored hemispheres, a center seam and short cortical folds.
+        for (int side : new int[]{-1, 1}) {
+            outline.moveTo(12, 6);
+            outline.cubicTo(12 + side * 2, 1.8f, 12 + side * 6, 3.2f, 12 + side * 6, 7);
+            outline.cubicTo(12 + side * 10, 7.5f, 12 + side * 10, 12.5f, 12 + side * 7.5f, 14);
+            outline.cubicTo(12 + side * 9, 18, 12 + side * 5, 21, 12 + side * 2.5f, 19.5f);
+            outline.quadTo(12, 20, 12, 17);
+            outline.moveTo(12 + side * 3, 8);
+            outline.quadTo(12 + side * 5.5f, 9.5f, 12 + side * 3.5f, 12);
+            outline.moveTo(12 + side * 7.5f, 14);
+            outline.quadTo(12 + side * 5, 13, 12 + side * 4.5f, 16);
+        }
+        line(12, 6, 12, 17);
     }
 
     private void gear() {

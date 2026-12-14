@@ -465,7 +465,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams identityParams = new LinearLayout.LayoutParams(dp(112), dp(112));
         identityParams.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(identity, identityParams);
-        TextView affiliation = text("Universität Bielefeld · Informatik", 15, muted, false);
+        TextView affiliation = text("Universität Bielefeld\nInformatik Major & Wirtschaftswissenschaften Minor", 15, muted, false);
         affiliation.setGravity(Gravity.CENTER);
         add(root, affiliation, 12);
 
@@ -475,7 +475,7 @@ public final class MainActivity extends Activity {
         for (String company : COMPANIES) if (state.getBoolean("applied:" + company, false)) applications++;
         LinearLayout counts = new LinearLayout(this);
         addProfileMetric(counts, features, "Features implemented");
-        addProfileMetric(counts, projectStarted() ? 1 : 0, "Projects started");
+        addProfileMetric(counts, projectStarted() ? 1 : 0, "Projects\nstarted");
         addProfileMetric(counts, applications, "Companies applied to");
         add(root, counts, 16);
         LinearLayout githubCard = column();
