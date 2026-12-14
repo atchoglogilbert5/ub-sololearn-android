@@ -385,7 +385,6 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         addLearnLoginWarning();
-        add(root, text("Modules", 29, foreground, true), 0);
         settingsRow("Practice", "Review and practise project exercises", this::showPracticeHub);
         LinearLayout pdp = column();
         pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
