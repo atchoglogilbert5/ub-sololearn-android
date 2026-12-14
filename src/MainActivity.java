@@ -537,6 +537,8 @@ public final class MainActivity extends Activity {
         add(gmailCard, text("Not connected · Gmail authorization isn’t configured for this build.",
             15, muted, false), 6);
         add(gmailCard, button("Open Gmail", false, () -> open("https://mail.google.com/")), 10);
+        add(root, button("APK Artifacts", false, () -> open(
+            "https://github.com/atchoglogilbert5/ub-sololearn-android/actions/workflows/android-apk.yml")), 18);
         renderSync();
     }
 
