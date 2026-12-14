@@ -205,6 +205,23 @@ final class GitHub {
             if (merged && !local) { editor.putBoolean(key,true); restored=true; }
         }
         remote.put("startedProjects", projects);
+        JSONObject big=remote.optJSONObject("bigProjects");
+        if (big==null) big=new JSONObject();
+        for (BigProjects.Project data:BigProjects.PROJECTS) {
+            JSONObject record=big.optJSONObject(data.id);
+            if (record==null) record=new JSONObject();
+            int local=Math.max(0,Math.min(data.blocks.length,settings.getInt(data.countKey(),0)));
+            int cloud=Math.max(0,Math.min(data.blocks.length,record.optInt("completed",0)));
+            boolean localStarted=settings.getBoolean(data.startKey(),false);
+            boolean mergedStarted=localStarted||record.optBoolean("started")||local>0||cloud>0;
+            if (mergedStarted) {
+                record.put("started",true).put("completed",Math.max(local,cloud));
+                big.put(data.id,record);
+                if (!localStarted) { editor.putBoolean(data.startKey(),true); restored=true; }
+                if (cloud>local) { editor.putInt(data.countKey(),cloud); restored=true; }
+            }
+        }
+        remote.put("bigProjects",big);
         // Keep the original Library Management repository, and restore its name on other devices.
         if (started || projects.optBoolean(Exercises.PROJECTS[0].id)) {
             String localRepo = settings.getString("repo", "");
@@ -268,6 +285,40 @@ final class GitHub {
 
     private static String photoHash(byte[] bytes) throws Exception {
         return bytes == null ? "" : encode(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    String ensureBigRepo(String login,String token,BigProjects.Project data) throws Exception {
+        return ensurePrivateRepo(login,data.repoName(),token,"UB Sololearn capstone: "+data.id+".");
+    }
+
+    int bigRemoteCount(String repo,String token,BigProjects.Project data) throws Exception {
+        try {
+            JSONObject file=api("GET",repo+"/contents/"+data.filename,token,null);
+            String current=new String(decode(file.getString("content")),StandardCharsets.UTF_8);
+            for (int i=data.blocks.length;i>=0;i--)
+                if (data.source(i).equals(current)) return i;
+            throw new IOException("The practice repository contains manually edited project code. It was not overwritten.");
+        } catch (HttpError error) {
+            if (error.status==404) return 0;
+            throw error;
+        }
+    }
+
+    void uploadBigStep(String repo,String token,BigProjects.Project data,int count) throws Exception {
+        String path=repo+"/contents/"+data.filename;
+        String next=data.source(count);
+        JSONObject body=new JSONObject().put("message","Build "+data.title+" — step "+count+": "+data.blocks[count-1].prompt)
+            .put("content",encode(next.getBytes(StandardCharsets.UTF_8)));
+        try {
+            JSONObject file=api("GET",path,token,null);
+            String current=new String(decode(file.getString("content")),StandardCharsets.UTF_8);
+            for (int i=count;i<=data.blocks.length;i++) if (data.source(i).equals(current)) return;
+            if (!data.source(count-1).equals(current)) throw new IOException("The practice repository code changed; no overwrite was made.");
+            body.put("sha",file.getString("sha"));
+        } catch (HttpError error) {
+            if (error.status!=404||count!=1) throw error;
+        }
+        api("PUT",path,token,body);
     }
 
     void uploadPractice(String repo, String token, int exercise, int stepIndex) throws Exception {

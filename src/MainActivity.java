@@ -48,6 +48,9 @@ public final class MainActivity extends Activity {
     private static final int PROJECTS = 1;
     private static final int MAP = 2;
     private static final int PRACTICE = 3;
+    private static final int BIG_PROJECT = 4;
+    private int selectedBigProject = 0;
+    private Button bigRepositoryButton;
     private static final int PICK_PROFILE_PHOTO = 32;
     private static final String[] COMPANIES = {"adesso", "Capgemini", "Fraunhofer ISST"};
     private Typeface gamingFont;
@@ -136,7 +139,9 @@ public final class MainActivity extends Activity {
         if (saved != null && tab.equals("Learn")) {
             int restoredPage = saved.getInt("learnPage", MODULES);
             selectedProject = Math.max(0, Math.min(Exercises.PROJECTS.length-1, saved.getInt("selectedProject", 0)));
-            if (restoredPage == MAP) showMap();
+            selectedBigProject = Math.max(0,Math.min(BigProjects.PROJECTS.length-1,saved.getInt("selectedBigProject",0)));
+            if (restoredPage == BIG_PROJECT) showBigProject(selectedBigProject);
+            else if (restoredPage == MAP) showMap();
             else if ("Practice".equals(savedTab) || restoredPage == PRACTICE) showPracticeHub();
             else if (restoredPage == PROJECTS) showProjects();
         }
@@ -154,6 +159,7 @@ public final class MainActivity extends Activity {
         out.putString("tab", tab);
         out.putInt("learnPage", learnPage);
         out.putInt("selectedProject", selectedProject);
+        out.putInt("selectedBigProject", selectedBigProject);
         out.putInt("settingsPage", settingsPage);
     }
 
@@ -268,6 +274,7 @@ public final class MainActivity extends Activity {
         setContentView(shell);
         connectionButton = null;
         repositoryButton = null;
+        bigRepositoryButton = null;
         learnLoginWarning = null;
         learnLoginTitle = null;
         learnLoginDetail = null;
@@ -388,7 +395,7 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         addLearnLoginWarning();
-        settingsRow("Practice", "Review and practise project exercises", this::showPracticeHub);
+        settingsRow("Practice", "Build complete coding projects", this::showPracticeHub);
         LinearLayout pdp = column();
         pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
@@ -486,16 +493,131 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen(this::showModules);
         add(root, text("Practice", 29, foreground, true), 0);
-        for (int p = 0; p < Exercises.PROJECTS.length; p++) {
-            Exercises.Project project = Exercises.PROJECTS[p];
-            add(root, text(project.title, 20, foreground, true), 18);
-            for (int index : project.features) {
-                Button practice = button(Exercises.TITLES[index] + (complete(index) ? " ✓" : ""), !complete(index), () -> showExercise(index));
-                practice.setEnabled(projectUnlocked(p));
-                if (!projectUnlocked(p)) practice.setAlpha(.46f);
-                add(root, practice, 8);
-            }
+        add(root, text("Build a complete program, one correct code choice at a time.", 16, muted, false), 8);
+        for (int p=0; p<BigProjects.PROJECTS.length; p++) {
+            final int index=p;
+            BigProjects.Project data=BigProjects.PROJECTS[p];
+            int done=bigCount(data), total=data.blocks.length;
+            LinearLayout tile=column();
+            tile.setPadding(dp(16),dp(14),dp(16),dp(14));
+            tile.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),surface(panel,16),null));
+            tile.setFocusable(true);
+            tile.setOnClickListener(v -> startBigProject(index));
+            add(tile,text(data.module,12,muted,true),0);
+            add(tile,text(data.title,22,foreground,true),5);
+            add(tile,text(data.goal,14,muted,false),5);
+            add(tile,text(data.lines(done)+"/"+data.lines(total)+" lines · "+done+"/"+total+" steps",13,done==total?green:muted,false),8);
+            add(tile,progressBar(done,total),5);
+            add(root,tile,14);
         }
+        renderSync();
+    }
+
+    private int bigCount(BigProjects.Project data) {
+        return Math.max(0,Math.min(data.blocks.length,state.getInt(data.countKey(),0)));
+    }
+
+    private void startBigProject(int p) {
+        BigProjects.Project data=BigProjects.PROJECTS[p];
+        if (!state.edit().putBoolean(data.startKey(),true).commit()) {
+            Toast.makeText(this,"Could not save your project.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showBigProject(p);
+        sync();
+    }
+
+    private void showBigProject(int p) {
+        selectedBigProject=p;
+        tab="Learn";
+        learnPage=BIG_PROJECT;
+        exercise=-1;
+        screen(this::showPracticeHub);
+        BigProjects.Project data=BigProjects.PROJECTS[p];
+        int done=bigCount(data), total=data.blocks.length;
+        add(root,text(data.title,29,foreground,true),0);
+        add(root,text(data.module,13,muted,false),5);
+        add(root,text(data.lines(done)+"/"+data.lines(total)+" lines built · "+done+"/"+total+" steps",14,muted,false),8);
+        add(root,progressBar(done,total),6);
+        if (done == total) {
+            add(root,text("✓ Project complete",22,green,true),18);
+            add(root,button("View program",true,() -> showBigSource(p)),12);
+        } else {
+            BigProjects.Block block=data.blocks[done];
+            add(root,text("Build step "+(done+1),14,blue,true),16);
+            add(root,text(block.prompt,18,foreground,true),8);
+            TextView target=code(block.blank());
+            GradientDrawable drop=surface(panel,12);
+            drop.setStroke(dp(2),blue);
+            target.setBackground(drop);
+            target.setContentDescription("Code drop target");
+            add(root,target,12);
+            add(root,text("Drag a code choice into the blank, or tap it.",13,muted,false),8);
+            TextView feedback=text("",14,errorColor,false);
+            final boolean[] accepted={false};
+            java.util.function.Consumer<String> choose=value -> {
+                if (accepted[0]) return;
+                if (!block.right.equals(value)) {
+                    feedback.setText("Not quite. Try the other code choice.");
+                    return;
+                }
+                if (!state.edit().putInt(data.countKey(),done+1).putBoolean(data.startKey(),true).commit()) {
+                    feedback.setText("Could not save. Try again.");
+                    return;
+                }
+                accepted[0]=true;
+                target.setText(block.filled());
+                feedback.setTextColor(green);
+                feedback.setText("✓ Correct. Code saved for GitHub.");
+                add(root,button(done+1==total?"Finish project →":"Next step →",true,() -> showBigProject(p)),12);
+                sync();
+            };
+            target.setOnDragListener((v,event) -> {
+                switch (event.getAction()) {
+                    case android.view.DragEvent.ACTION_DRAG_STARTED:
+                        return event.getClipDescription()!=null && event.getClipDescription().hasMimeType("text/plain");
+                    case android.view.DragEvent.ACTION_DRAG_ENTERED:
+                        v.setAlpha(.75f); return true;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED:
+                    case android.view.DragEvent.ACTION_DRAG_ENDED:
+                        v.setAlpha(1f); return true;
+                    case android.view.DragEvent.ACTION_DROP:
+                        v.setAlpha(1f);
+                        if (event.getClipData()!=null && event.getClipData().getItemCount()>0)
+                            choose.accept(event.getClipData().getItemAt(0).getText().toString());
+                        return true;
+                    default: return true;
+                }
+            });
+            String[] options=done%2==0?new String[]{block.right,block.wrong}:new String[]{block.wrong,block.right};
+            for (String option:options) {
+                TextView choice=code(option);
+                choice.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),surface(panel,12),null));
+                choice.setFocusable(true);
+                choice.setOnClickListener(v -> choose.accept(option));
+                choice.setOnLongClickListener(v -> {
+                    if (accepted[0]) return false;
+                    return v.startDragAndDrop(ClipData.newPlainText("Code choice",option),new View.DragShadowBuilder(v),null,0);
+                });
+                add(root,choice,8);
+            }
+            add(root,feedback,8);
+            add(root,button("View code so far",false,() -> showBigSource(p)),14);
+        }
+        bigRepositoryButton=button("Open project repository",false,() -> open("https://github.com/"+Uri.encode(state.getString("login",""))+"/"+Uri.encode(data.repoName())));
+        add(root,bigRepositoryButton,8);
+        add(root,syncLabel,8);
+        connectionButton=button("Retry sync",false,this::sync);
+        add(root,connectionButton,8);
+        renderSync();
+    }
+
+    private void showBigSource(int p) {
+        BigProjects.Project data=BigProjects.PROJECTS[p];
+        screen(() -> showBigProject(p));
+        add(root,text(data.filename,24,foreground,true),0);
+        add(root,code(bigCount(data)==0?"No code added yet.":data.source(bigCount(data))),12);
+        add(root,button("Continue building",true,() -> showBigProject(p)),12);
         renderSync();
     }
 
@@ -1103,6 +1225,8 @@ public final class MainActivity extends Activity {
         }
         int pendingCount = 0;
         for (int i = 0; i < Exercises.TITLES.length; i++) if (pending(i)) pendingCount++;
+        for (BigProjects.Project data:BigProjects.PROJECTS)
+            pendingCount += Math.max(0,bigCount(data)-state.getInt(data.uploadedKey(),0));
         if (signingIn) syncLabel.setText("Waiting for GitHub authorization…");
         else if (syncing) syncLabel.setText("Syncing with GitHub…");
         else if (!syncError.isEmpty()) syncLabel.setText(syncError
@@ -1122,6 +1246,16 @@ public final class MainActivity extends Activity {
                 connectionButton.setVisibility(View.VISIBLE);
                 connectionButton.setEnabled(!syncing && (!signingIn || !currentCode.isEmpty()));
             } else connectionButton.setVisibility(retryAvailable ? View.VISIBLE : View.GONE);
+        }
+        if (bigRepositoryButton != null) {
+            BigProjects.Project data=BigProjects.PROJECTS[selectedBigProject];
+            boolean ready=connected() && state.getBoolean(repositoryReadyKey(data.repoName()),false);
+            bigRepositoryButton.setVisibility(ready?View.VISIBLE:View.GONE);
+            if (!ready && connected() && !syncing && syncError.isEmpty()) {
+                syncLabel.setText("Project repository not created yet. Sync to retry.");
+                syncLabel.setVisibility(View.VISIBLE);
+                if (connectionButton!=null) connectionButton.setVisibility(View.VISIBLE);
+            }
         }
         if (repositoryButton != null) {
             String name = projectRepositoryName(selectedProject);
@@ -1355,6 +1489,32 @@ public final class MainActivity extends Activity {
                         if (firstProjectFailure == null) firstProjectFailure = error;
                     }
                 }
+                for (BigProjects.Project data:BigProjects.PROJECTS) {
+                    if (!state.getBoolean(data.startKey(),false) && bigCount(data)==0) continue;
+                    try {
+                        String repo=github.ensureBigRepo(login,token,data);
+                        state.edit().putBoolean(repositoryReadyKey(data.repoName()),true).apply();
+                        int remote=github.bigRemoteCount(repo,token,data);
+                        int count=bigCount(data);
+                        if (remote>count) {
+                            if (!state.edit().putInt(data.countKey(),remote).commit())
+                                throw new IOException("Could not save restored project.");
+                            count=remote;
+                            restored=true;
+                        }
+                        for (int i=remote+1;i<=count;i++) {
+                            github.uploadBigStep(repo,token,data,i);
+                            if (!state.edit().putInt(data.uploadedKey(),i).commit())
+                                throw new IOException("Could not save project upload state.");
+                        }
+                        state.edit().putInt(data.uploadedKey(),count).apply();
+                    } catch (GitHub.HttpError error) {
+                        if (error.status==401||error.status==403||error.status==429) throw error;
+                        if (firstProjectFailure==null) firstProjectFailure=error;
+                    } catch (Exception error) {
+                        if (firstProjectFailure==null) firstProjectFailure=error;
+                    }
+                }
                 if (github.syncPhoto(login, token, profilePhoto)) restoredPhoto = profilePhoto.load();
                 if (firstProjectFailure != null) throw firstProjectFailure;
             } catch (GitHub.HttpError error) {
@@ -1393,6 +1553,7 @@ public final class MainActivity extends Activity {
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MODULES) showModules();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PRACTICE) showPracticeHub();
+                    else if (exercise < 0 && tab.equals("Learn") && learnPage == BIG_PROJECT) showBigProject(selectedBigProject);
                     Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
                 }
                 renderSync();
