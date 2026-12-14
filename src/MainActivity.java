@@ -388,7 +388,21 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         add(root, text("Modules", 29, foreground, true), 0);
-        add(root, button("Prinzipien der Programmierung →", true, this::showProjects), 18);
+        LinearLayout pdp = column();
+        pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
+        pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
+        LinearLayout pdpRow = new LinearLayout(this);
+        pdpRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView pdpTitle = text("Prinzipien der Programmierung", 17, foreground, true);
+        pdpRow.addView(pdpTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        pdpRow.addView(text(pdpCompletedProjects() + "/1", 16, pdpCompletedProjects() == 1 ? green : muted, true));
+        pdpRow.addView(text("  ›", 24, blue, false));
+        add(pdp, pdpRow, 0);
+        add(pdp, text("Projects completed", 12, muted, false), 4);
+        pdp.setContentDescription("Prinzipien der Programmierung, " + pdpCompletedProjects() + " of 1 projects completed");
+        pdp.setFocusable(true);
+        pdp.setOnClickListener(v -> showProjects());
+        add(root, pdp, 18);
         add(root, text("Other modules", 20, foreground, true), 22);
         LinearLayout catalog = column();
         GradientDrawable catalogFrame = surface(panel, 18);
@@ -409,11 +423,20 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
             titleParams.rightMargin = dp(8);
             row.addView(title, titleParams);
-            row.addView(text("Coming later", 12, muted, false));
+            TextView count = text("0/0", 16, muted, true);
+            count.setContentDescription("0 of 0 projects currently available in the app");
+            row.addView(count);
             add(catalog, row, 0);
         }
         add(root, catalog, 10);
+        add(root, text("Counts reflect projects available in SoloLearn.", 12, muted, false), 8);
         renderSync();
+    }
+
+    private int pdpCompletedProjects() {
+        if (Exercises.TITLES.length == 0) return 0;
+        for (int i = 0; i < Exercises.TITLES.length; i++) if (!complete(i)) return 0;
+        return 1;
     }
 
     private void showProjects() {
@@ -426,7 +449,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < total; i++) if (complete(i)) completed++;
         // PdP currently has one implemented project, Library Management.
         int totalProjects = 1;
-        int completedProjects = total > 0 && completed == total ? 1 : 0;
+        int completedProjects = pdpCompletedProjects();
         add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
         add(root, text(completedProjects + "/" + totalProjects + " projects completed",
             16, muted, false), 8);
@@ -613,6 +636,7 @@ public final class MainActivity extends Activity {
         screen(this::showSettings);
         add(root, text("Quick links", 29, foreground, true), 0);
         settingsRow("Artifacts", "Download APK builds", this::openApkArtifacts);
+        settingsRow("Client ID", "GitHub OAuth applications", () -> open("https://github.com/settings/developers"));
         renderSync();
     }
 
@@ -1178,6 +1202,7 @@ public final class MainActivity extends Activity {
                     if (tab.equals("Settings")) refreshSettings();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
+                    else if (exercise < 0 && tab.equals("Learn") && learnPage == MODULES) showModules();
                     else if (exercise < 0 && tab.equals("Practice")) openTab("Practice");
                     Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
                 }
