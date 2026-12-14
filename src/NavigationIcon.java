@@ -19,47 +19,23 @@ final class NavigationIcon extends View {
         stroke.setStrokeJoin(Paint.Join.ROUND);
         switch (icon) {
             case 0:
-                outline.moveTo(4, 10);
-                outline.lineTo(10.6f, 4.4f);
-                outline.quadTo(12, 3.2f, 13.4f, 4.4f);
-                outline.lineTo(20, 10);
-                outline.lineTo(20, 18);
-                outline.quadTo(20, 20, 18, 20);
-                outline.lineTo(6, 20);
-                outline.quadTo(4, 20, 4, 18);
-                outline.close();
-                line(10, 16, 14, 16);
+                line(4, 20, 12, 4, 20, 20);
                 break;
             case 1:
-                outline.addRoundRect(3, 7, 21, 20, 3, 3, Path.Direction.CW);
-                outline.moveTo(8.5f, 7);
-                outline.lineTo(8.5f, 5.5f);
-                outline.quadTo(8.5f, 4, 10, 4);
-                outline.lineTo(14, 4);
-                outline.quadTo(15.5f, 4, 15.5f, 5.5f);
-                outline.lineTo(15.5f, 7);
-                line(3, 13, 21, 13);
-                line(12, 12, 12, 15);
+                outline.moveTo(20, 5.5f);
+                outline.cubicTo(8, -0.5f, 4, 7.5f, 6.5f, 16);
+                outline.cubicTo(8.5f, 21, 15, 21.5f, 20, 18.5f);
+                line(4, 10, 16, 10);
+                line(4, 14, 14.5f, 14);
                 break;
             case 2:
-                outline.moveTo(12, 6);
-                outline.quadTo(8.5f, 3, 3.5f, 5);
-                outline.lineTo(3.5f, 18);
-                outline.quadTo(8.5f, 16.5f, 12, 20);
-                outline.quadTo(15.5f, 16.5f, 20.5f, 18);
-                outline.lineTo(20.5f, 5);
-                outline.quadTo(15.5f, 3, 12, 6);
-                outline.lineTo(12, 20);
+                line(4, 4, 12, 20, 20, 4);
                 break;
             case 3:
-                line(7.5f, 7.5f, 3, 12, 7.5f, 16.5f);
-                line(16.5f, 7.5f, 21, 12, 16.5f, 16.5f);
-                line(13.5f, 6, 10.5f, 18);
+                line(4, 20, 20, 4);
                 break;
             case 4:
-                outline.addCircle(12, 8, 3.5f, Path.Direction.CW);
-                outline.moveTo(5, 20);
-                outline.cubicTo(5, 13, 19, 13, 19, 20);
+                outline.addCircle(12, 12, 8, Path.Direction.CW);
                 break;
             case 5:
                 line(3, 19, 3, 7, 7, 7, 9, 4, 15, 4, 17, 7, 21, 7, 21, 19, 3, 19);
