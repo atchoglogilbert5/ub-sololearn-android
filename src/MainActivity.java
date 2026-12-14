@@ -537,8 +537,7 @@ public final class MainActivity extends Activity {
         add(gmailCard, text("Not connected · Gmail authorization isn’t configured for this build.",
             15, muted, false), 6);
         add(gmailCard, button("Open Gmail", false, () -> open("https://mail.google.com/")), 10);
-        add(root, button("APK Artifacts", false, () -> open(
-            "https://github.com/atchoglogilbert5/ub-sololearn-android/actions/workflows/android-apk.yml")), 18);
+        add(root, button("APK Artifacts", false, this::openApkArtifacts), 18);
         renderSync();
     }
 
@@ -1043,6 +1042,27 @@ public final class MainActivity extends Activity {
                 if (message.isEmpty() && syncAgain) sync();
                 else if (retryLater && resumed) main.postDelayed(retry, 30000);
             });
+        });
+    }
+
+    private void openApkArtifacts() {
+        Toast.makeText(this, "Checking available APK builds…", Toast.LENGTH_SHORT).show();
+        worker.execute(() -> {
+            try {
+                String url = github.latestApkBuild();
+                main.post(() -> {
+                    if (!isDestroyed()) open(url);
+                });
+            } catch (Exception unavailable) {
+                main.post(() -> {
+                    if (isDestroyed()) return;
+                    new AlertDialog.Builder(this).setTitle("APK downloads")
+                        .setMessage("Could not find an available APK automatically. Open GitHub Actions and select a successful build, then Artifacts.")
+                        .setPositiveButton("Open builds", (dialog, which) -> open(
+                            "https://github.com/atchoglogilbert5/ub-sololearn-android/actions?query=is%3Asuccess"))
+                        .setNegativeButton("Cancel", null).show();
+                });
+            }
         });
     }
 

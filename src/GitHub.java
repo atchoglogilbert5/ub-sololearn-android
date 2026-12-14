@@ -263,6 +263,27 @@ final class GitHub {
         return request("POST", WEB + path, null, "application/x-www-form-urlencoded", data);
     }
 
+    String latestApkBuild() throws Exception {
+        String repo = "/repos/atchoglogilbert5/ub-sololearn-android";
+        String browser = WEB + "/atchoglogilbert5/ub-sololearn-android/actions/runs/";
+        org.json.JSONArray runs = api("GET", repo
+            + "/actions/workflows/452991506/runs?status=success&branch=main&per_page=10",
+            null, null).getJSONArray("workflow_runs");
+        for (int i = 0; i < runs.length(); i++) {
+            long id = runs.getJSONObject(i).getLong("id");
+            org.json.JSONArray artifacts = api("GET", repo + "/actions/runs/" + id
+                + "/artifacts?name=UB-Sololearn-APK&per_page=10", null, null)
+                .getJSONArray("artifacts");
+            for (int j = 0; j < artifacts.length(); j++) {
+                JSONObject artifact = artifacts.getJSONObject(j);
+                if ("UB-Sololearn-APK".equals(artifact.optString("name"))
+                        && !artifact.optBoolean("expired", true))
+                    return browser + id;
+            }
+        }
+        throw new IOException("No downloadable APK build is currently available.");
+    }
+
     private JSONObject api(String method, String path, String token, JSONObject body) throws Exception {
         return request(method, API + path, token, "application/json",
             body == null ? null : body.toString());
