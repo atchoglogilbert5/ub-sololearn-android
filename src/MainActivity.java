@@ -75,6 +75,8 @@ public final class MainActivity extends Activity {
     private int exercise = -1;
     private Runnable backAction;
     private boolean syncing;
+    private boolean syncAgain;
+    private boolean progressSynced;
     private boolean signingIn;
     private String currentCode = "";
     private AlertDialog authorizationDialog;
@@ -689,7 +691,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             renderStep();
-            if (last) sync();
+            sync();
         };
         Button right = button(step.answer, false, pass);
         Button wrong = button(step.distractor, false, () -> feedback.setText("Try again."));
@@ -728,16 +730,17 @@ public final class MainActivity extends Activity {
         else if (!connected()) syncLabel.setText(pendingCount == 0
             ? "Connect GitHub in Profile to create the project repo and upload code."
             : pendingCount + " saved for upload. Connect GitHub in Profile.");
+        else if (inProfile && progressSynced) syncLabel.setText("Study progress backed up to private GitHub repository.");
         else if (!projectStarted()) syncLabel.setText("Start Library Management in Learn to create its repo.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
         else syncLabel.setText("");
-        syncLabel.setVisibility((inProfile && connected()) || syncLabel.length() == 0 ? View.GONE : View.VISIBLE);
+        syncLabel.setVisibility(syncLabel.length() == 0 ? View.GONE : View.VISIBLE);
         if (connectionButton != null) {
             boolean retryAvailable = connected() && !syncing && !syncError.isEmpty();
             if (inProfile) {
-                connectionButton.setText(signingIn ? "View GitHub code" : "Connect GitHub");
-                connectionButton.setVisibility(connected() ? View.GONE : View.VISIBLE);
-                connectionButton.setEnabled(!signingIn || !currentCode.isEmpty());
+                connectionButton.setText(connected() ? "Sync study progress" : signingIn ? "View GitHub code" : "Connect GitHub");
+                connectionButton.setVisibility(View.VISIBLE);
+                connectionButton.setEnabled(!syncing && (!signingIn || !currentCode.isEmpty()));
             } else connectionButton.setVisibility(retryAvailable ? View.VISIBLE : View.GONE);
         }
         if (repositoryButton != null) repositoryButton.setVisibility(
@@ -921,16 +924,15 @@ public final class MainActivity extends Activity {
     }
 
     private void sync() {
-        if (isDestroyed() || syncing || signingIn || !connected() || !projectStarted()) {
+        if (isDestroyed() || signingIn || !connected()) {
             if (!isDestroyed()) renderSync();
             return;
         }
-        boolean needsWork = !state.getBoolean("repoReady", false);
-        for (int i = 0; i < Exercises.TITLES.length; i++) needsWork |= pending(i);
-        if (!needsWork) {
-            renderSync();
+        if (syncing) {
+            syncAgain = true;
             return;
         }
+        syncAgain = false;
         main.removeCallbacks(retry);
         syncing = true;
         syncError = "";
@@ -938,8 +940,13 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             String failure = "";
             boolean transientFailure = false;
+            boolean restored = false;
+            boolean backedUp = false;
             try {
                 String token = github.token();
+                restored = github.syncProgress(state.getString("login", ""), token);
+                backedUp = true;
+                if (projectStarted()) {
                 String repo = github.ensureRepo(state.getString("login", ""), state.getString("repo", ""), token);
                 state.edit().putBoolean("repoReady", true).apply();
                 for (int i = 0; i < Exercises.TITLES.length; i++) {
@@ -948,33 +955,42 @@ public final class MainActivity extends Activity {
                     github.upload(repo, token, i, solution);
                     state.edit().putString("pdp_uploaded" + i, solution).commit();
                 }
+                }
             } catch (GitHub.HttpError error) {
                 if (error.status == 401) {
                     state.edit().remove("token").remove("iv").apply();
                     failure = "GitHub authorization expired. Connect again.";
                 } else {
                     failure = "GitHub sync failed (HTTP " + error.status + ").";
-                    transientFailure = error.status >= 500 || error.status == 409 || error.status == 429;
+                    transientFailure = error.status >= 500 || error.status == 409 || error.status == 422 || error.status == 429;
                 }
             } catch (IOException error) {
-                failure = error.getMessage() != null && error.getMessage().startsWith("The practice repository")
+                failure = error.getMessage() != null && (error.getMessage().startsWith("The practice repository")
+                    || error.getMessage().startsWith("The progress repository"))
                     ? error.getMessage() : "Could not reach GitHub. Sync will retry while the app is open.";
-                transientFailure = !failure.startsWith("The practice repository");
+                transientFailure = !failure.startsWith("The practice repository") && !failure.startsWith("The progress repository");
             } catch (Exception error) {
                 failure = "Could not sync with GitHub. Try again.";
             }
             final String message = failure;
             final boolean retryLater = transientFailure;
+            final boolean refresh = restored;
+            final boolean backupOK = backedUp;
             main.post(() -> {
                 if (isDestroyed()) return;
                 syncing = false;
                 syncError = message;
+                progressSynced = backupOK;
+                if (refresh) {
+                    if (tab.equals("Profile")) showProfile();
+                    else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
+                    else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
+                    else if (exercise < 0 && tab.equals("Practice")) openTab("Practice");
+                    Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
+                }
                 renderSync();
-                if (message.isEmpty()) {
-                    for (int i = 0; i < Exercises.TITLES.length; i++) {
-                        if (pending(i)) { sync(); break; }
-                    }
-                } else if (retryLater && resumed) main.postDelayed(retry, 30000);
+                if (message.isEmpty() && syncAgain) sync();
+                else if (retryLater && resumed) main.postDelayed(retry, 30000);
             });
         });
     }

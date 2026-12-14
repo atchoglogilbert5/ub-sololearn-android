@@ -23,6 +23,8 @@ final class GitHub {
     private static final String WEB = "https://github.com";
     private static final String API = "https://api.github.com";
     private static final String MARKER = "UB Sololearn practice solutions.";
+    private static final String PROGRESS_MARKER = "UB Sololearn private study progress.";
+    static final String PROGRESS_REPO = "ub-sololearn-progress";
     private static final String KEY = "ub-sololearn-github";
     private final SharedPreferences settings;
 
@@ -118,6 +120,10 @@ final class GitHub {
     }
 
     String ensureRepo(String login, String name, String token) throws Exception {
+        return ensurePrivateRepo(login, name, token, MARKER);
+    }
+
+    private String ensurePrivateRepo(String login, String name, String token, String marker) throws Exception {
         String path = "/repos/" + Uri.encode(login) + "/" + Uri.encode(name);
         JSONObject repo;
         try {
@@ -125,14 +131,71 @@ final class GitHub {
         } catch (HttpError error) {
             if (error.status != 404) throw error;
             repo = api("POST", "/user/repos", token, new JSONObject()
-                .put("name", name).put("description", MARKER).put("private", true)
+                .put("name", name).put("description", marker).put("private", true)
                 .put("auto_init", true));
         }
-        if (!repo.optBoolean("private") || !MARKER.equals(repo.optString("description"))
+        if (!repo.optBoolean("private") || !marker.equals(repo.optString("description"))
                 || !login.equalsIgnoreCase(repo.getJSONObject("owner").getString("login"))) {
-            throw new IOException("The practice repository is unavailable or has changed.");
+            throw new IOException("The " + (marker.equals(PROGRESS_MARKER) ? "progress" : "practice")
+                + " repository is unavailable or has changed.");
         }
         return path;
+    }
+
+    // A private repository holds only an allowlisted snapshot, never credentials.
+    // Re-read and merge on each sync; the contents SHA prevents lost concurrent writes.
+    boolean syncProgress(String login, String token) throws Exception {
+        String repo = ensurePrivateRepo(login, PROGRESS_REPO, token, PROGRESS_MARKER);
+        String path = repo + "/contents/progress.json";
+        JSONObject remote = new JSONObject().put("schema", 1)
+            .put("libraryStarted", false).put("completedSteps", new JSONObject());
+        String sha = null;
+        try {
+            JSONObject existing = api("GET", path, token, null);
+            remote = new JSONObject(new String(decode(existing.getString("content")), StandardCharsets.UTF_8));
+            sha = existing.getString("sha");
+        } catch (HttpError error) {
+            if (error.status != 404) throw error;
+        }
+        if (remote.optInt("schema", -1) != 1 || remote.optJSONObject("completedSteps") == null)
+            throw new IOException("The progress repository has an unsupported data format.");
+        String before = remote.toString();
+        JSONObject steps = remote.getJSONObject("completedSteps");
+        boolean started = remote.optBoolean("libraryStarted") || settings.getBoolean("library_started", false);
+        boolean restored = false;
+        SharedPreferences.Editor editor = settings.edit();
+        for (int i = 0; i < Exercises.FILES.length; i++) {
+            int length = Exercises.STEPS[i].length;
+            int local = settings.contains("pdp_solution" + i) ? length : 0;
+            for (int j = local; j < length; j++) {
+                if (!settings.getBoolean("pdp_step:" + i + ":" + j, false)) break;
+                local = j + 1;
+            }
+            int cloud = Math.max(0, steps.optInt(Exercises.FILES[i], 0));
+            int merged = Math.max(local, cloud);
+            steps.put(Exercises.FILES[i], merged);
+            if (merged > 0) started = true;
+            if (cloud > local) {
+                restored = true;
+                for (int j = 0; j < Math.min(cloud, length); j++)
+                    editor.putBoolean("pdp_step:" + i + ":" + j, true);
+                if (cloud >= length && !settings.contains("pdp_solution" + i))
+                    editor.putString("pdp_solution" + i, Exercises.source(i));
+            }
+        }
+        if (started && !settings.getBoolean("library_started", false)) {
+            editor.putBoolean("library_started", true);
+            restored = true;
+        }
+        if (restored && !editor.commit()) throw new IOException("Could not save restored study progress.");
+        remote.put("libraryStarted", started);
+        if (sha == null || !before.equals(remote.toString())) {
+            JSONObject body = new JSONObject().put("message", "Sync study progress")
+                .put("content", encode((remote.toString(2) + "\n").getBytes(StandardCharsets.UTF_8)));
+            if (sha != null) body.put("sha", sha);
+            api("PUT", path, token, body);
+        }
+        return restored;
     }
 
     void upload(String repo, String token, int exercise, String source) throws Exception {
