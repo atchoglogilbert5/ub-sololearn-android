@@ -207,23 +207,13 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             String destination = TABS[i];
             boolean active = destination.equals(tab);
-            int color = active ? 0xff77c9ff : 0xff90a5c1;
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
             View icon = destination.equals("Profile") && avatarBitmap != null
-                ? avatar(28, active ? color : routeColor) : new NavigationIcon(this, i, color);
+                ? avatar(28, 0xff344a67) : new NavigationIcon(this, i, 0xffb3c5e5);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            FrameLayout iconPlate = new FrameLayout(this);
-            if (active) {
-                GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[] {0xff18314d, 0xff0a1422});
-                plate.setCornerRadius(dp(12));
-                plate.setStroke(dp(1), 0xff365e87);
-                iconPlate.setBackground(plate);
-            }
-            iconPlate.addView(icon, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
-            item.addView(iconPlate, new LinearLayout.LayoutParams(dp(49), dp(41)));
+            item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
             item.setSelected(active);
             item.setFocusable(true);
