@@ -372,6 +372,13 @@ public final class MainActivity extends Activity {
         int completed = 0;
         int total = Exercises.TITLES.length;
         for (int i = 0; i < total; i++) if (complete(i)) completed++;
+        // PdP currently has one implemented project, Library Management.
+        int totalProjects = 1;
+        int completedProjects = total > 0 && completed == total ? 1 : 0;
+        add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
+        add(root, text(completedProjects + "/" + totalProjects + " projects completed",
+            16, muted, false), 8);
+        add(root, progressBar(completedProjects, totalProjects), 8);
         String status = completed + " of " + total + " features completed";
         LinearLayout project = column();
         project.setPadding(dp(18), dp(15), dp(18), dp(15));
@@ -397,7 +404,7 @@ public final class MainActivity extends Activity {
         add(project, titleRow, 0);
         add(project, text(status, 14, muted, false), 3);
         add(project, progressBar(completed, total), 8);
-        add(root, project, 0);
+        add(root, project, 18);
         renderSync();
     }
 
