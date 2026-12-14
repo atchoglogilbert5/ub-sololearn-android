@@ -27,11 +27,11 @@ final class TheoryCode {
             case "Three parameters":
                 return "f :: Int -> Int -> Int -> Int\nf = " + target;
             case "Squares":
-                return "squares :: [Int]\nsquares = [x^2 | x <- [1..5]]\n-- [1,4,9,16,25]";
+                return "squares :: [Int]\nsquares = [x^2 | x <- [1..5]]";
             case "Products":
-                return "products :: [Int]\nproducts = [x*y | x <- [1..3], y <- [1..2]]\n-- [1,2,2,4,3,6]";
+                return "products :: [Int]\nproducts = [x*y | x <- [1..3], y <- [1..2]]";
             case "Swap generators":
-                return "products :: [Int]\nproducts = [x*y | y <- [1..2], x <- [1..3]]\n-- [1,2,3,2,4,6]";
+                return "products :: [Int]\nproducts = [x*y | y <- [1..2], x <- [1..3]]";
             case "Multiples of three":
                 return "multiples :: [Int]\nmultiples = " + target;
             case "Triangular pairs":
@@ -45,6 +45,72 @@ final class TheoryCode {
                 return "-- Add this equation to the existing apply function.\n-- apply :: Op -> Int -> Int -> Int\n" + target;
             default:
                 return target;
+        }
+    }
+
+    // GHCi-style calls are comments, preserving copyable definitions.
+    static String usage(Exercises.Step step, String example) {
+        switch(step.title) {
+            case "Type alias": return "-- >>> (42 :: BookId)\n-- 42";
+            case "Declare a type": return "-- >>> Film 7 \"Arrival\" 116\n-- Film 7 \"Arrival\" 116";
+            case "Add an alternative": return "-- >>> Buch 1 \"Dune\" \"Herbert\"\n-- Buch 1 \"Dune\" \"Herbert\"";
+            case "Add fields": return "-- >>> Film 7 \"Arrival\" 116\n-- Film 7 \"Arrival\" 116";
+            case "Show a value": return "-- >>> show (Film 7 \"Arrival\" 116)\n-- \"Film 7 \\\"Arrival\\\" 116\"";
+            case "Return the media title": return "-- >>> titel (Film 7 \"Arrival\" 116)\n-- \"Arrival\"";
+            case "Detect long media": return "-- >>> istLang (Film 7 \"Arrival\" 116)\n-- False\n-- >>> istLang (Film 8 \"Dune\" 155)\n-- True";
+            case "Filter long media recursively": return "-- >>> filterLang [Film 7 \"Arrival\" 116, Film 8 \"Dune\" 155]\n-- [Film 8 \"Dune\" 155]";
+            case "Single parameter": return "-- >>> f 4\n-- 6";
+            case "Free variable": return "-- >>> fWithX 3 4\n-- 13";
+            case "Two parameters": return "-- >>> f 2 5\n-- 11";
+            case "Three parameters": return "-- >>> f 2 3 4\n-- 10";
+            case "Add three": return "-- >>> (\\x -> x+3) 5\n-- 8";
+            case "Square three": return "-- >>> (\\x -> x^2) 3\n-- 9";
+            case "Nested lambda": return "-- >>> (\\y -> (\\x -> x^2+y) 3) 5\n-- 14";
+            case "addOne": return "-- >>> addOne 6\n-- 7";
+            case "sumList signature": return "-- >>> sumList [4,2]\n-- 6 (expected once implemented)";
+            case "firstElement": return "-- >>> firstElement [\"A\",\"B\"]\n-- \"A\"";
+            case "doubleAll signature": return "-- >>> doubleAll [2,3]\n-- [4,6] (expected once implemented)";
+            case "makePair": return "-- >>> makePair 5 \"Hi\"\n-- (5,\"Hi\")";
+            case "if-then-else": return "-- >>> classifyPoint (5,0)\n-- \"x-Achse\"";
+            case "Pattern matching": return "-- >>> classifyPoint (0,7)\n-- \"y-Achse\"";
+            case "Guards": return "-- >>> classifyPoint (3,4)\n-- \"Sonstiges\"";
+            case "Pattern-only implementation": return "-- >>> xor True False\n-- True\n-- >>> xor True True\n-- False";
+            case "removeElem": return "-- >>> removeElem 4 [4,2,4,8]\n-- [2,8]";
+            case "countEqual": return "-- >>> countEqual [1,8,3] [1,2]\n-- 1";
+            case "Add the missing base case": return "-- >>> filter even [1,2,3,4]\n-- [2,4]\n-- >>> filter even []\n-- []";
+            case "Recursive summe": return "-- >>> summe [4,2]\n-- 6";
+            case "Recursive allPositive": return "-- >>> allPositive [2,5]\n-- True\n-- >>> allPositive [2,-1]\n-- False";
+            case "Fold summe": return "-- >>> summe [4,2]\n-- 6";
+            case "Fold allPositive": return "-- >>> allPositive [2,7]\n-- True\n-- >>> allPositive [2,-7]\n-- False";
+            case "Right and left fold": return "-- >>> foldr (-) 0 [2,4]\n-- -2\n-- >>> foldl (-) 0 [2,4]\n-- -6";
+            case "ffilter": return "-- >>> ffilter (>5) [2,8,6]\n-- [8,6]";
+            case "Construct the given tree": return "-- >>> baum\n-- Knoten (Knoten (Knoten Leer 1 Leer) 2 (Knoten Leer 3 Leer)) 4 (Knoten Leer 7 Leer)";
+            case "listeInOrder": return "-- >>> listeInOrder (Knoten (Knoten Leer 2 Leer) 5 (Knoten Leer 8 Leer))\n-- [2,5,8]";
+            case "Strict ordering": return "-- >>> istSortiert [1,3,8]\n-- True\n-- >>> istSortiert [1,3,3]\n-- False";
+            case "Composition": return "-- >>> istBST (Knoten (Knoten Leer 2 Leer) 5 (Knoten Leer 8 Leer))\n-- True";
+            case "Squares": return "-- >>> squares\n-- [1,4,9,16,25]";
+            case "Products": return "-- >>> products\n-- [1,2,2,4,3,6]";
+            case "Swap generators": return "-- >>> products\n-- [1,2,3,2,4,6]";
+            case "Multiples of three": return "-- >>> multiples\n-- [3,6,9,12,15,18,21,24,27,30]";
+            case "Triangular pairs": return "-- >>> pairs\n-- [(1,1),(1,2),(1,3),(2,2),(2,3),(3,3)]";
+            case "doubleAll": return "-- >>> doubleAll [4,8]\n-- [8,16]";
+            case "oddSquares": return "-- >>> oddSquares\n-- [1,9,25,49,81,121,169,225,289,361,441,529,625,729,841,961]";
+            case "multiplesOfThree": return "-- >>> multiplesOfThree 12\n-- [3,6,12]";
+            case "pairsIncreasing": return "-- >>> pairsIncreasing 3\n-- [(1,2),(1,3),(2,3)]";
+            case "position": return "-- >>> position 'a' \"aba\"\n-- [0,2]";
+            case "Use every input exactly once": return "-- >>> solutionsAll [2,3] 5\n-- [(2+3),(3+2)] (expected with lecture solver)";
+            case "Add Pow constructor and Show": return "-- >>> show Pow\n-- \"^\" (with extended Show instance)";
+            case "Power validity": return "-- >>> valid Pow 2 3\n-- True\n-- >>> valid Pow 2 5\n-- False";
+            case "Apply and combine": return "-- >>> apply Pow 2 3\n-- 8";
+            case "Insert descending": return "-- >>> insertDesc 7 [9,5,2]\n-- [9,7,5,2]";
+            case "Insertion sort descending": return "-- >>> insertionSortDesc [2,9,5]\n-- [9,5,2]";
+            case "Last-pivot quicksort": return "-- >>> quickSortLastPivot [8,3,6]\n-- [3,6,8]";
+            case "Extended tree type": return "-- >>> KnotenExt (BlattExt 3) 5 Leer\n-- KnotenExt (BlattExt 3) 5 Leer";
+            case "Insert into BST": return "-- >>> insertBST 3 (BlattExt 5)\n-- KnotenExt (BlattExt 3) 5 Leer";
+            case "Traverse extended tree": return "-- >>> inOrder (KnotenExt (BlattExt 2) 5 (BlattExt 7))\n-- [2,5,7]";
+            case "treeSort": return "-- >>> treeSort [3,1,2,1]\n-- [1,1,2,3]";
+            default:
+                return example.trim().isEmpty() ? "" : "-- Example:\n-- " + example.trim().replace("\n","\n-- ");
         }
     }
 

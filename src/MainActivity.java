@@ -1506,7 +1506,8 @@ public final class MainActivity extends Activity {
         add(root, text(step.theory, 17, foreground, false), 12);
         add(root, text("Code", 20, foreground, true), 18);
         String target = TheoryCode.complete(exercise, step);
-        add(root, code(target), 6);
+        String usage = TheoryCode.usage(step,notes[2]);
+        add(root, code(usage.isEmpty()?target:target+"\n\n"+usage), 6);
         addRemoteTheoryVisual(exercise,stepIndex);
         addTheorySection("Syntax", TheoryCode.syntax(target,notes[0]));
         addTheorySection("Variables", notes[1]);
