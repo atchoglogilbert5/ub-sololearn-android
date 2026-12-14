@@ -23,6 +23,7 @@ import android.view.Gravity;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -63,6 +64,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences state;
     private GitHub github;
     private ProfilePhoto profilePhoto;
+    private Bitmap avatarBitmap;
     private LinearLayout root;
     private TextView syncLabel;
     private TextView profileConnection;
@@ -100,6 +102,7 @@ public final class MainActivity extends Activity {
         state = getSharedPreferences("practice", MODE_PRIVATE);
         github = new GitHub(state);
         profilePhoto = new ProfilePhoto(getFilesDir());
+        avatarBitmap = profilePhoto.load();
         if (!state.contains("repo")) {
             state.edit().putString("repo", "library-management-"
                 + UUID.randomUUID().toString().substring(0, 8)).commit();
@@ -190,23 +193,18 @@ public final class MainActivity extends Activity {
         navDivider.setBackgroundColor(routeColor);
         shell.addView(navDivider, new LinearLayout.LayoutParams(-1, dp(1)));
         LinearLayout nav = new LinearLayout(this);
-        nav.setPadding(dp(4), dp(5), dp(4), dp(6));
+        nav.setPadding(dp(4), dp(3), dp(4), dp(4));
         for (int i = 0; i < TABS.length; i++) {
             String destination = TABS[i];
             boolean active = destination.equals(tab);
             int color = active ? blue : muted;
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
-            item.setMinimumHeight(dp(61));
-            NavigationIcon icon = new NavigationIcon(this, i, color);
-            TextView name = text(destination, 12, color, active);
-            name.setGravity(Gravity.CENTER);
+            item.setMinimumHeight(dp(50));
+            View icon = destination.equals("Profile") && avatarBitmap != null
+                ? avatar(28, active ? blue : routeColor) : new NavigationIcon(this, i, color);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            item.addView(icon, new LinearLayout.LayoutParams(dp(31), dp(31)));
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
-            labelParams.topMargin = dp(3);
-            item.addView(name, labelParams);
+            item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
             item.setSelected(active);
             item.setFocusable(true);
@@ -424,28 +422,21 @@ public final class MainActivity extends Activity {
         screen();
         add(root, text("Profile", 29, foreground, true), 0);
         add(root, text("Universität Bielefeld · Informatik", 15, muted, false), 8);
-        LinearLayout identity = new LinearLayout(this);
-        identity.setGravity(Gravity.CENTER_VERTICAL);
-        Bitmap savedPhoto = profilePhoto.load();
-        if (savedPhoto == null) {
-            TextView placeholder = text("UB", 25, foreground, true);
-            placeholder.setGravity(Gravity.CENTER);
-            placeholder.setBackground(surface(panel, 34));
-            identity.addView(placeholder, new LinearLayout.LayoutParams(dp(68), dp(68)));
-        } else {
-            ImageView photo = new ImageView(this);
-            photo.setContentDescription("Profile picture");
-            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setImageBitmap(savedPhoto);
-            photo.setBackground(surface(panel, 34));
-            photo.setClipToOutline(true);
-            identity.addView(photo, new LinearLayout.LayoutParams(dp(68), dp(68)));
-        }
-        LinearLayout.LayoutParams upload = new LinearLayout.LayoutParams(0, -2, 1);
-        upload.leftMargin = dp(14);
-        identity.addView(button(savedPhoto == null ? "Upload profile picture" : "Change profile picture",
-            false, this::pickProfilePhoto), upload);
-        add(root, identity, 18);
+        FrameLayout identity = avatar(112, routeColor);
+        identity.setContentDescription(avatarBitmap == null ? "Upload profile picture" : "Change profile picture");
+        identity.setFocusable(true);
+        identity.setOnClickListener(view -> pickProfilePhoto());
+        NavigationIcon camera = new NavigationIcon(this, 5, buttonInk);
+        camera.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout cameraBadge = new FrameLayout(this);
+        cameraBadge.setBackground(surface(blue, 16));
+        cameraBadge.addView(camera, new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
+        identity.addView(cameraBadge, new FrameLayout.LayoutParams(dp(32), dp(32),
+            Gravity.BOTTOM | Gravity.END));
+        LinearLayout.LayoutParams identityParams = new LinearLayout.LayoutParams(dp(112), dp(112));
+        identityParams.gravity = Gravity.CENTER_HORIZONTAL;
+        identityParams.topMargin = dp(20);
+        root.addView(identity, identityParams);
 
         int features = 0;
         for (int i = 0; i < Exercises.TITLES.length; i++) if (complete(i)) features++;
@@ -481,6 +472,30 @@ public final class MainActivity extends Activity {
         renderSync();
     }
 
+    private FrameLayout avatar(int size, int ringColor) {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(surface(ringColor, size / 2));
+        View picture;
+        if (avatarBitmap != null) {
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(avatarBitmap);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setClipToOutline(true);
+            picture = image;
+        } else {
+            TextView placeholder = text("UB", 32, foreground, true);
+            placeholder.setGravity(Gravity.CENTER);
+            picture = placeholder;
+        }
+        picture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        picture.setBackground(surface(panel, size / 2));
+        int inset = dp(size >= 100 ? 3 : 2);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -1);
+        params.setMargins(inset, inset, inset, inset);
+        frame.addView(picture, params);
+        return frame;
+    }
+
     private void addProfileMetric(LinearLayout row, int value, String label) {
         LinearLayout metric = column();
         metric.setMinimumHeight(dp(82));
@@ -511,8 +526,11 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             try {
                 profilePhoto.save(getContentResolver(), selectedPhoto);
+                Bitmap updated = profilePhoto.load();
                 main.post(() -> {
-                    if (!isDestroyed() && tab.equals("Profile")) showProfile();
+                    if (isDestroyed()) return;
+                    avatarBitmap = updated;
+                    if (tab.equals("Profile")) showProfile();
                 });
             } catch (IOException | RuntimeException ex) {
                 main.post(() -> {

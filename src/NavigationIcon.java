@@ -47,6 +47,10 @@ final class NavigationIcon extends View {
                 outline.moveTo(4, 21);
                 outline.cubicTo(4, 12, 20, 12, 20, 21);
                 break;
+            case 5:
+                line(3, 19, 3, 7, 7, 7, 9, 4, 15, 4, 17, 7, 21, 7, 21, 19, 3, 19);
+                outline.addCircle(12, 12, 3.5f, Path.Direction.CW);
+                break;
         }
     }
 
