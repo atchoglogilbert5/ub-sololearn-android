@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String[] TABS = {"Home", "Money", "Learn", "Practice", "Profile"};
+    private static final String[] TABS = {"Home", "Work", "Learn", "Practice", "Profile"};
     private static final String[] OTHER_MODULES = {
         "Mathematik I", "Formale Logik", "Robotik", "Data Science",
         "KI Part 1", "Rechnerarchitektur", "Computing Devices", "Datenbanken"
@@ -210,8 +210,7 @@ public final class MainActivity extends Activity {
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
-            View icon = destination.equals("Profile") && avatarBitmap != null
-                ? avatar(28, 0xff3d4654) : new NavigationIcon(this, i, 0xffd0d6df);
+            View icon = new NavigationIcon(this, i, 0xffd0d6df);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
@@ -282,9 +281,9 @@ public final class MainActivity extends Activity {
                     add(root, button(Exercises.TITLES[i], !complete(i), () -> showExercise(index)), 12);
                 }
                 break;
-            case "Money":
+            case "Work":
                 screen();
-                add(root, text("Money", 29, foreground, true), 0);
+                add(root, text("Work", 29, foreground, true), 0);
                 add(root, text("Career opportunities · Dortmund", 15, muted, false), 8);
                 add(root, text("From the web app’s 14 Dec 2026 listings.", 13, muted, false), 12);
                 addCompany(COMPANIES[0], "Software development",
