@@ -18,12 +18,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.InputType;
 import android.view.View;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -988,24 +986,7 @@ public final class MainActivity extends Activity {
             sync();
             return;
         }
-        String clientId = AppConfig.CLIENT_ID.isEmpty() ? state.getString("client", "") : AppConfig.CLIENT_ID;
-        if (!clientId.isEmpty()) {
-            startSignIn(clientId);
-            return;
-        }
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setHint("Public Client ID");
-        input.setContentDescription("Public GitHub OAuth Client ID");
-        new AlertDialog.Builder(this).setTitle("Connect GitHub")
-            .setMessage("Enter the public Client ID of your GitHub OAuth app with Device Flow enabled.")
-            .setView(input)
-            .setNeutralButton("GitHub setup", (dialog, which) -> open(
-                "https://github.com/settings/applications/new"))
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue", (dialog, which) -> startSignIn(input.getText().toString().trim()))
-            .show();
+        startSignIn(AppConfig.CLIENT_ID);
     }
 
     private void startSignIn(String clientId) {
