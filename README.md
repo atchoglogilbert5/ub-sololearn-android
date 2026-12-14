@@ -1,6 +1,6 @@
 # UB Sololearn for Android
 
-Native Android MVP for Universität Bielefeld Informatik. The first two Library Management features cover Haskell type aliases and algebraic data types. The app has Home, Work, Learn, Practice, and Profile tabs.
+Native Android MVP for Universität Bielefeld Informatik. The first two Library Management features cover Haskell type aliases and algebraic data types. The app has Home, Work, Learn, Practice, and Settings tabs.
 
 ## Build
 
@@ -10,11 +10,11 @@ Use PowerShell 7, a JDK, Android SDK Platform 35, and Android SDK Build Tools 35
 
 Use a GitHub OAuth app with Device Flow enabled. The public Client ID can be passed at build time or entered during setup. Keep the signing key outside Git and reuse it for upgrades. The build refuses to generate a replacement signing key. Provide the original keystore for updates, or create one permanent key for a new installation.
 
-Sign in to GitHub in Profile and start Library Management in Learn to create its private practice repository. Passing solutions are committed to that repository as Haskell files. Gmail authorization is not configured in this MVP. Profile photos and manually recorded applications are saved on the device.
+Sign in to GitHub in Settings and start Library Management in Learn to create its private practice repository. Passing solutions are committed to that repository as Haskell files. Gmail authorization is not configured in this MVP. Profile photos and manually recorded applications are saved on the device.
 
 ## Study progress backup
 
-Version 0.4.4 creates `ub-sololearn-progress` as a private repository in the signed-in GitHub account. On sign-in, app resume, step completion, or manual sync in Profile, it merges completed learning steps and project-start state into `progress.json`. Existing local progress is retained. Use the same GitHub account on another device to restore progress. Credentials and application checkboxes are not uploaded. Version 0.4.5 also backs up the selected, resized JPEG to `profile-photo.jpg` in the same private repository. The repository must remain private and have the description `UB Sololearn private study progress.`. Coding solutions continue to use their separate repository.
+Version 0.4.4 creates `ub-sololearn-progress` as a private repository in the signed-in GitHub account. On sign-in, app resume, step completion, or manual sync in Settings, it merges completed learning steps and project-start state into `progress.json`. Existing local progress is retained. Use the same GitHub account on another device to restore progress. Credentials and application checkboxes are not uploaded. Version 0.4.5 also backs up the selected, resized JPEG to `profile-photo.jpg` in the same private repository. The repository must remain private and have the description `UB Sololearn private study progress.`. Coding solutions continue to use their separate repository.
 
 ## Permanent APK signing and GitHub connection
 
@@ -24,4 +24,6 @@ Optionally set the public repository Actions variable `UB_OAUTH_CLIENT_ID` to yo
 
 ## Profile photo backup (0.4.5)
 
-Sync from Profile or sign in to back up your selected profile picture (JPEG, up to 512 pixels per side). The same account restores the cloud picture on a fresh install. Newly selected local photos replace the cloud copy; otherwise the cloud copy is restored if different. Previous versions may remain in private Git history. Do not make the progress repository public.
+Sync from Settings or sign in to back up your selected profile picture (JPEG, up to 512 pixels per side). The same account restores the cloud picture on a fresh install. Newly selected local photos replace the cloud copy; otherwise the cloud copy is restored if different. Previous versions may remain in private Git history. Do not make the progress repository public.
+
+Version 0.4.6 updates Home to an open house outline and replaces the Profile navigation tab with a Settings gear. Existing photo, metrics, and account controls remain available in Settings.

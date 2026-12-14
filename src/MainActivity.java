@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String[] TABS = {"Home", "Work", "Learn", "Practice", "Profile"};
+    private static final String[] TABS = {"Home", "Work", "Learn", "Practice", "Settings"};
     private static final String[] OTHER_MODULES = {
         "Mathematik I", "Formale Logik", "Robotik", "Data Science",
         "KI Part 1", "Rechnerarchitektur", "Computing Devices", "Datenbanken"
@@ -265,6 +265,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openTab(String destination) {
+        if ("Profile".equals(destination)) destination = "Settings"; // restore older saved navigation state
         tab = destination;
         exercise = -1;
         switch (destination) {
@@ -295,8 +296,8 @@ public final class MainActivity extends Activity {
                 addCompany(COMPANIES[2], "Software development",
                     "https://jobs.fraunhofer.de/job/Dortmund-Werkstudent-Softwareentwicklung-%26amp%3B-Machine-Learning-%28all-genders%29-44147/1465429033/");
                 break;
-            case "Profile":
-                showProfile();
+            case "Settings":
+                showSettings();
                 return;
             default:
                 screen();
@@ -448,7 +449,7 @@ public final class MainActivity extends Activity {
         renderSync();
     }
 
-    private void showProfile() {
+    private void showSettings() {
         screen();
         FrameLayout identity = avatar(112, routeColor);
         identity.setContentDescription(avatarBitmap == null ? "Upload profile picture" : "Change profile picture");
@@ -562,7 +563,7 @@ public final class MainActivity extends Activity {
                 main.post(() -> {
                     if (isDestroyed()) return;
                     avatarBitmap = updated;
-                    if (tab.equals("Profile")) showProfile();
+                    if (tab.equals("Settings")) showSettings();
                     sync();
                 });
             } catch (IOException | RuntimeException ex) {
@@ -731,8 +732,8 @@ public final class MainActivity extends Activity {
         else if (!syncError.isEmpty()) syncLabel.setText(syncError
             + (pendingCount > 0 ? " " + pendingCount + " saved for upload." : ""));
         else if (!connected()) syncLabel.setText(pendingCount == 0
-            ? "Connect GitHub in Profile to create the project repo and upload code."
-            : pendingCount + " saved for upload. Connect GitHub in Profile.");
+            ? "Connect GitHub in Settings to create the project repo and upload code."
+            : pendingCount + " saved for upload. Connect GitHub in Settings.");
         else if (inProfile && progressSynced) syncLabel.setText("Study progress backed up to private GitHub repository.");
         else if (!projectStarted()) syncLabel.setText("Start Library Management in Learn to create its repo.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
@@ -990,10 +991,10 @@ public final class MainActivity extends Activity {
                 progressSynced = backupOK;
                 if (cloudPhoto != null) {
                     avatarBitmap = cloudPhoto;
-                    if (tab.equals("Profile") && !refresh) showProfile();
+                    if (tab.equals("Settings") && !refresh) showSettings();
                 }
                 if (refresh) {
-                    if (tab.equals("Profile")) showProfile();
+                    if (tab.equals("Settings")) showSettings();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
                     else if (exercise < 0 && tab.equals("Practice")) openTab("Practice");

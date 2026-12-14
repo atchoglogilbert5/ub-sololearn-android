@@ -19,7 +19,7 @@ final class NavigationIcon extends View {
         stroke.setStrokeJoin(Paint.Join.ROUND);
         switch (icon) {
             case 0:
-                line(4, 20, 12, 4, 20, 20);
+                line(4, 20, 4, 11, 12, 4, 20, 11, 20, 20);
                 break;
             case 1:
                 outline.moveTo(20, 5.5f);
@@ -35,7 +35,9 @@ final class NavigationIcon extends View {
                 line(4, 20, 20, 4);
                 break;
             case 4:
-                outline.addCircle(12, 12, 8, Path.Direction.CW);
+                // Eight teeth around a small central opening, matching the other 16-unit icons.
+                gear();
+                outline.addCircle(12, 12, 3.1f, Path.Direction.CW);
                 break;
             case 5:
                 line(3, 19, 3, 7, 7, 7, 9, 4, 15, 4, 17, 7, 21, 7, 21, 19, 3, 19);
@@ -46,6 +48,20 @@ final class NavigationIcon extends View {
                 line(4, 12, 21, 12);
                 break;
         }
+    }
+
+    private void gear() {
+        for (int tooth = 0; tooth < 8; tooth++) {
+            for (int corner = 0; corner < 4; corner++) {
+                double angle = Math.toRadians(-90 + tooth * 45 + new double[]{-22.5, -12, 12, 22.5}[corner]);
+                float radius = (corner == 1 || corner == 2) ? 8.3f : 6.3f;
+                float x = 12 + radius * (float) Math.cos(angle);
+                float y = 12 + radius * (float) Math.sin(angle);
+                if (tooth == 0 && corner == 0) outline.moveTo(x, y);
+                else outline.lineTo(x, y);
+            }
+        }
+        outline.close();
     }
 
     private void line(float... points) {
