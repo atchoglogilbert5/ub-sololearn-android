@@ -13,6 +13,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -196,6 +198,50 @@ final class GitHub {
             api("PUT", path, token, body);
         }
         return restored;
+    }
+
+    // Only upload the selected, resized JPEG; never upload credentials.
+    // The fingerprint distinguishes a local edit from a previously restored image.
+    boolean syncPhoto(String login, String token, ProfilePhoto photo) throws Exception {
+        String repo = ensurePrivateRepo(login, PROGRESS_REPO, token, PROGRESS_MARKER);
+        String path = repo + "/contents/profile-photo.jpg";
+        byte[] local = photo.readBytes();
+        byte[] cloud = null;
+        String sha = null;
+        try {
+            JSONObject existing = api("GET", path, token, null);
+            if (existing.optLong("size", 0) > 1024 * 1024)
+                throw new IOException("Cloud profile picture is too large.");
+            cloud = decode(existing.getString("content"));
+            sha = existing.getString("sha");
+        } catch (HttpError error) {
+            if (error.status != 404) throw error;
+        }
+        String fingerprint = settings.getString("profilePhotoSyncedHash", "");
+        String localHash = photoHash(local);
+        boolean localEdit = local != null && (settings.getBoolean("profilePhotoDirty", false)
+            || (!fingerprint.isEmpty() && !fingerprint.equals(localHash)));
+        boolean restored = false;
+        if (local != null && (cloud == null || localEdit)) {
+            if (!Arrays.equals(local, cloud)) {
+                JSONObject body = new JSONObject().put("message", "Back up profile picture")
+                    .put("content", encode(local));
+                if (sha != null) body.put("sha", sha);
+                api("PUT", path, token, body);
+            }
+        } else if (cloud != null && !Arrays.equals(local, cloud)) {
+            photo.restore(cloud);
+            localHash = photoHash(cloud);
+            restored = true;
+        }
+        if (!settings.edit().putString("profilePhotoSyncedHash", localHash)
+                .remove("profilePhotoDirty").commit())
+            throw new IOException("Could not save profile picture sync state.");
+        return restored;
+    }
+
+    private static String photoHash(byte[] bytes) throws Exception {
+        return bytes == null ? "" : encode(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
     void upload(String repo, String token, int exercise, String source) throws Exception {

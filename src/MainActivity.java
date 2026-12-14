@@ -555,12 +555,15 @@ public final class MainActivity extends Activity {
         Uri selectedPhoto = data.getData();
         worker.execute(() -> {
             try {
+                if (!state.edit().putBoolean("profilePhotoDirty", true).commit())
+                    throw new IOException("Could not save photo sync state.");
                 profilePhoto.save(getContentResolver(), selectedPhoto);
                 Bitmap updated = profilePhoto.load();
                 main.post(() -> {
                     if (isDestroyed()) return;
                     avatarBitmap = updated;
                     if (tab.equals("Profile")) showProfile();
+                    sync();
                 });
             } catch (IOException | RuntimeException ex) {
                 main.post(() -> {
@@ -942,9 +945,12 @@ public final class MainActivity extends Activity {
             boolean transientFailure = false;
             boolean restored = false;
             boolean backedUp = false;
+            Bitmap restoredPhoto = null;
             try {
                 String token = github.token();
                 restored = github.syncProgress(state.getString("login", ""), token);
+                if (github.syncPhoto(state.getString("login", ""), token, profilePhoto))
+                    restoredPhoto = profilePhoto.load();
                 backedUp = true;
                 if (projectStarted()) {
                 String repo = github.ensureRepo(state.getString("login", ""), state.getString("repo", ""), token);
@@ -976,11 +982,16 @@ public final class MainActivity extends Activity {
             final boolean retryLater = transientFailure;
             final boolean refresh = restored;
             final boolean backupOK = backedUp;
+            final Bitmap cloudPhoto = restoredPhoto;
             main.post(() -> {
                 if (isDestroyed()) return;
                 syncing = false;
                 syncError = message;
                 progressSynced = backupOK;
+                if (cloudPhoto != null) {
+                    avatarBitmap = cloudPhoto;
+                    if (tab.equals("Profile") && !refresh) showProfile();
+                }
                 if (refresh) {
                     if (tab.equals("Profile")) showProfile();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();

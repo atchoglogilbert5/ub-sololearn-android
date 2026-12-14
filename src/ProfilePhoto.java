@@ -7,7 +7,9 @@ import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.util.AtomicFile;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +27,47 @@ final class ProfilePhoto {
             return BitmapFactory.decodeStream(input);
         } catch (IOException ignored) {
             return null;
+        }
+    }
+
+    byte[] readBytes() throws IOException {
+        try (InputStream input = file.openRead();
+                ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 1024 * 1024)
+                    throw new IOException("Profile picture is too large.");
+                output.write(buffer, 0, count);
+            }
+            return output.toByteArray();
+        } catch (FileNotFoundException missing) {
+            if (file.getBaseFile().exists()) throw missing;
+            return null;
+        }
+    }
+
+    void restore(byte[] bytes) throws IOException {
+        if (bytes.length < 3 || bytes.length > 1024 * 1024
+                || (bytes[0] & 255) != 255 || (bytes[1] & 255) != 216)
+            throw new IOException("Invalid cloud profile picture.");
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        if (options.outWidth < 1 || options.outHeight < 1
+                || options.outWidth > MAX_SIDE || options.outHeight > MAX_SIDE)
+            throw new IOException("Invalid cloud profile picture dimensions.");
+        Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        if (decoded == null) throw new IOException("Invalid cloud profile picture.");
+        decoded.recycle();
+        FileOutputStream output = null;
+        try {
+            output = file.startWrite();
+            output.write(bytes);
+            file.finishWrite(output);
+        } catch (IOException | RuntimeException error) {
+            if (output != null) file.failWrite(output);
+            throw error;
         }
     }
 

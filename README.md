@@ -14,10 +14,14 @@ Sign in to GitHub in Profile and start Library Management in Learn to create its
 
 ## Study progress backup
 
-Version 0.4.4 creates `ub-sololearn-progress` as a private repository in the signed-in GitHub account. On sign-in, app resume, step completion, or manual sync in Profile, it merges completed learning steps and project-start state into `progress.json`. Existing local progress is retained. Use the same GitHub account on another device to restore progress. Credentials, photos and application checkboxes are not uploaded. The repository must remain private and have the description `UB Sololearn private study progress.`. Coding solutions continue to use their separate repository.
+Version 0.4.4 creates `ub-sololearn-progress` as a private repository in the signed-in GitHub account. On sign-in, app resume, step completion, or manual sync in Profile, it merges completed learning steps and project-start state into `progress.json`. Existing local progress is retained. Use the same GitHub account on another device to restore progress. Credentials and application checkboxes are not uploaded. Version 0.4.5 also backs up the selected, resized JPEG to `profile-photo.jpg` in the same private repository. The repository must remain private and have the description `UB Sololearn private study progress.`. Coding solutions continue to use their separate repository.
 
 ## Permanent APK signing and GitHub connection
 
 The GitHub Actions workflow requires repository secret `UB_KEYSTORE_BASE64` (the permanent keystore encoded as Base64). Set `UB_KEYSTORE_PASSWORD` if the key does not use the legacy local password. The keystore alias is `ub-sololearn`; its key and store passwords must match. Never commit the keystore or its Base64 value to this public repository. Retain a secure backup and reuse exactly the same signing key for future updates.
 
 Optionally set the public repository Actions variable `UB_OAUTH_CLIENT_ID` to your own OAuth app's Client ID with Device Flow enabled. This removes the need to manually enter the ID on a fresh install. OAuth access tokens remain encrypted locally in Android Keystore and are not uploaded to the progress repository. Installing an update over the existing installation with the same signing key preserves app data and sign-in; a full uninstall clears the local connection. Reconnect to restore previously synchronized study progress.
+
+## Profile photo backup (0.4.5)
+
+Sync from Profile or sign in to back up your selected profile picture (JPEG, up to 512 pixels per side). The same account restores the cloud picture on a fresh install. Newly selected local photos replace the cloud copy; otherwise the cloud copy is restored if different. Previous versions may remain in private Git history. Do not make the progress repository public.
