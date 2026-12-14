@@ -1505,11 +1505,22 @@ public final class MainActivity extends Activity {
         String[] notes = TheoryNotes.forTitle(step.title);
         add(root, text(step.theory, 17, foreground, false), 12);
         add(root, text("Code", 20, foreground, true), 18);
-        String target = TheoryCode.complete(exercise, step);
-        String usage = TheoryCode.usage(step,notes[2]);
-        add(root, code(usage.isEmpty()?target:target+"\n\n"+usage), 6);
+        TheoryCode.Files snippets = TheoryCode.files(exercise, step, notes[2]);
+        add(root, text(snippets.definitionName.endsWith(".hs") || snippets.definitionName.contains(".hs —") ? "Definition · " + snippets.definitionName : snippets.definitionName, 13, blue, true), 8);
+        if (!snippets.notice.isEmpty()) add(root,text(snippets.notice,13,muted,false),4);
+        add(root, code(snippets.definition), 4);
+        if (!snippets.usage.isEmpty()) {
+            add(root, text("Main.hs".equals(snippets.usageName) ? "Usage · Main.hs" : snippets.usageName, 13, blue, true), 12);
+            add(root, code(snippets.usage), 4);
+        }
+        if (!snippets.output.isEmpty()) {
+            add(root, text("Expected output", 13, muted, true), 8);
+            TextView output = text(snippets.output, 15, green, false);
+            output.setTypeface(weightedFont(codingFont,false));
+            add(root,output,4);
+        }
         addRemoteTheoryVisual(exercise,stepIndex);
-        addTheorySection("Syntax", TheoryCode.syntax(target,notes[0]));
+        addTheorySection("Syntax", TheoryCode.syntax(snippets.definition,notes[0]));
         addTheorySection("Variables", notes[1]);
         add(root, button("Take quiz", true, () -> {
             stage = 1;

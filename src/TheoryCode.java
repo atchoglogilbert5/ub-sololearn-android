@@ -114,6 +114,110 @@ final class TheoryCode {
         }
     }
 
+    static final class Files {
+        final String definitionName, definition, usageName, usage, output, notice;
+        Files(String definitionName, String definition, String usageName, String usage, String output, String notice) {
+            this.definitionName=definitionName;
+            this.definition=definition;
+            this.usageName=usageName;
+            this.usage=usage;
+            this.output=output;
+            this.notice=notice;
+        }
+    }
+
+    /** Keep the actual source module, and place executable calls in a separate Main.hs. */
+    static Files files(int feature, Exercises.Step step, String example) {
+        String definition=Exercises.source(feature).trim();
+        String calls=usage(step,example);
+        String module=null, notice="";
+        if (definition.startsWith("module ")) {
+            module=definition.substring(7,definition.indexOf(' ',7));
+            if (feature==1 && !"Show a value".equals(step.title))
+                notice="Complete Medium definition, including the fields used in the example.";
+        } else {
+            definition=complete(feature,step);
+            switch(step.title) {
+                case "Single parameter":
+                case "Free variable":
+                case "Two parameters":
+                case "Three parameters":
+                case "Squares":
+                case "Products":
+                case "Swap generators":
+                case "Multiples of three":
+                case "Triangular pairs":
+                    module="LessonDefinition";
+                    break;
+                case "Add three":
+                    module="LessonDefinition";
+                    definition="addThree :: Int -> Int\naddThree = \\x -> x+3";
+                    calls="-- >>> addThree 5\n-- 8";
+                    break;
+                case "Square three":
+                    module="LessonDefinition";
+                    definition="square :: Int -> Int\nsquare = \\x -> x^2";
+                    calls="-- >>> square 3\n-- 9";
+                    break;
+                case "Nested lambda":
+                    module="LessonDefinition";
+                    definition="nested :: Int -> Int\nnested = \\y -> (\\x -> x^2+y) 3";
+                    calls="-- >>> nested 5\n-- 14";
+                    break;
+                case "Right and left fold":
+                    module="FoldComparison";
+                    definition="rightFold :: [Int] -> Int\nrightFold = foldr (-) 0\n\nleftFold :: [Int] -> Int\nleftFold = foldl (-) 0";
+                    calls="-- >>> rightFold [2,4]\n-- -2\n-- >>> leftFold [2,4]\n-- -6";
+                    break;
+                case "sumList signature":
+                case "doubleAll signature":
+                    module="LessonDefinition";
+                    notice="Signature exercise only. Supply the implementation before running Main.hs.";
+                    break;
+                case "Use every input exactly once":
+                case "Add Pow constructor and Show":
+                case "Power validity":
+                case "Apply and combine":
+                    // The lecture solver itself is not included in the exercise sources.
+                    // Display the extension, not a purported complete replacement module.
+                    module="Countdown";
+                    notice="Add this extension to the existing lecture solver. Countdown is an example module name; match the actual module name in your lecture file.";
+                    break;
+                default:
+                    return new Files("Worked solution",definition,"Example",example,"","");
+            }
+            if (!"Countdown".equals(module))
+                definition="module "+module+" where\n\n"+definition;
+        }
+        java.util.ArrayList<String> expressions=new java.util.ArrayList<>();
+        java.util.ArrayList<String> results=new java.util.ArrayList<>();
+        for (String line:calls.split("\n")) {
+            if (line.startsWith("-- >>> ")) expressions.add(line.substring(7));
+            else if (line.startsWith("-- ") && !expressions.isEmpty() && results.size()<expressions.size())
+                results.add(line.substring(3));
+        }
+        if (expressions.isEmpty()) return new Files(module+".hs",definition,"Example",example,"",notice);
+        StringBuilder main=new StringBuilder("module Main where\n\n");
+        if ("TotalFilter".equals(module)) main.append("import Prelude hiding (filter)\n");
+        main.append("import ").append(module).append("\n");
+        // Imports are not automatically re-exported by a Haskell module.
+        if ("LibraryTitle".equals(module)||"LibraryLength".equals(module)||"LibraryFilter".equals(module))
+            main.append("import Medium (Medium(..))\n");
+        if ("TreeInOrder".equals(module)||"CheckBST".equals(module))
+            main.append("import SearchTree (Baum(..))\n");
+        if ("TreeInsert".equals(module)||"ExtendedInOrder".equals(module))
+            main.append("import ExtendedTree (BaumExt(..))\n");
+        main.append("\nmain :: IO ()\n");
+        if(expressions.size()==1)
+            main.append("main = print (").append(expressions.get(0)).append(")");
+        else {
+            main.append("main = do\n");
+            for (String expression:expressions) main.append("    print (").append(expression).append(")\n");
+        }
+        return new Files("Countdown".equals(module)?"Countdown.hs — extension":module+".hs",
+            definition,"Main.hs",main.toString().trim(),String.join("\n",results),notice);
+    }
+
     static String syntax(String code,String notes) {
         if (!code.contains("::")) return notes;
         String extra="";
