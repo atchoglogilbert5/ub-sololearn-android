@@ -395,7 +395,6 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         addLearnLoginWarning();
-        settingsRow("Practice", "Build complete coding projects", this::showPracticeHub);
         LinearLayout pdp = column();
         pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
@@ -532,7 +531,7 @@ public final class MainActivity extends Activity {
         tab="Learn";
         learnPage=BIG_PROJECT;
         exercise=-1;
-        screen(this::showPracticeHub);
+        screen(this::showProjects);
         BigProjects.Project data=BigProjects.PROJECTS[p];
         int done=bigCount(data), total=data.blocks.length;
         add(root,text(data.title,29,foreground,true),0);
@@ -685,6 +684,7 @@ public final class MainActivity extends Activity {
         add(root, text(completedProjects + "/" + totalProjects + " projects completed", 16, muted, false), 8);
         add(root, progressBar(completedProjects, totalProjects), 8);
         for (int p=0; p<totalProjects; p++) addProjectCard(p);
+        settingsRow("Capstone project", "Functional Programming Lab", () -> startBigProject(0));
         renderSync();
     }
 
