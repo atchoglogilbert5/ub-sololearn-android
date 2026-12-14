@@ -1,0 +1,76 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'res/**'
+      - 'AndroidManifest.xml'
+      - 'build.ps1'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (-not $sdk) { throw 'Android SDK not found on runner' }
+          $manager = Join-Path $sdk 'cmdline-tools/latest/bin/sdkmanager.bat'
+          if (-not (Test-Path $manager)) {
+            $manager = (Get-ChildItem (Join-Path $sdk 'cmdline-tools') -Filter sdkmanager.bat -Recurse | Select-Object -First 1).FullName
+          }
+          if (-not $manager) { throw 'sdkmanager not found' }
+          & $manager --sdk_root=$sdk 'platforms;android-35' 'build-tools;35.0.1'
+          "UB_ANDROID_SDK=$sdk" >> $env:GITHUB_ENV
+      - name: Build and verify APK
+        shell: pwsh
+        env:
+          UB_KEYSTORE_BASE64: ${{ secrets.UB_KEYSTORE_BASE64 }}
+          UB_OAUTH_CLIENT_ID: ${{ vars.UB_OAUTH_CLIENT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $match = [regex]::Match((Get-Content ./build.ps1 -Raw), "--version-name\s+'([^']+)'")
+          if (-not $match.Success) { throw 'Cannot determine APK version' }
+          $version = $match.Groups[1].Value
+          $key = Join-Path $env:RUNNER_TEMP 'ub-signing.jks'
+          $suffix = '-test'
+          try {
+            if ($env:UB_KEYSTORE_BASE64) {
+              [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:UB_KEYSTORE_BASE64))
+              $suffix = ''
+            } else {
+              Write-Warning 'No original signing key configured. This test APK cannot update an existing installation signed by another key.'
+            }
+            New-Item -ItemType Directory -Force ./dist | Out-Null
+            $output = Join-Path (Resolve-Path ./dist).Path "UB-Sololearn-v$version$suffix.apk"
+            ./build.ps1 -PlatformJar (Join-Path $env:UB_ANDROID_SDK 'platforms/android-35/android.jar') -BuildTools (Join-Path $env:UB_ANDROID_SDK 'build-tools/35.0.1') -OutputApk $output -KeyStore $key -ClientId "$env:UB_OAUTH_CLIENT_ID"
+            if (-not (Test-Path $output)) { throw 'APK not created' }
+          } finally {
+            Remove-Item $key -Force -ErrorAction SilentlyContinue
+          }
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: UB-Sololearn-APK
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
