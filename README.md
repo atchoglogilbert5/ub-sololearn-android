@@ -1,6 +1,6 @@
 # UB Sololearn for Android
 
-Native Android MVP for Universität Bielefeld Informatik. The first two Library Management features cover Haskell type aliases and algebraic data types. The app has Home, Money, Learn, Practice, and Profile tabs.
+Native Android MVP for Universität Bielefeld Informatik. The first two Library Management features cover Haskell type aliases and algebraic data types. The app has Home, Work, Learn, Practice, and Profile tabs.
 
 ## Build
 
