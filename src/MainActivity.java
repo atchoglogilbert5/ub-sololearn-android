@@ -31,9 +31,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -74,9 +71,9 @@ public final class MainActivity extends Activity {
     private String tab = "Home";
     private int learnPage = MODULES;
     private int stage;
-    private final List<Integer> blockOrder = new ArrayList<>();
-    private final List<Integer> placed = new ArrayList<>();
+    private int stepIndex;
     private int exercise = -1;
+    private Runnable backAction;
     private boolean syncing;
     private boolean signingIn;
     private String currentCode = "";
@@ -143,9 +140,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (exercise >= 0) showMap();
-        else if (tab.equals("Learn") && learnPage == MAP) showProjects();
-        else if (tab.equals("Learn") && learnPage == PROJECTS) showModules();
+        if (backAction != null) backAction.run();
         else if (!tab.equals("Home")) openTab("Home");
         else super.onBackPressed();
     }
@@ -162,6 +157,11 @@ public final class MainActivity extends Activity {
     }
 
     private void screen() {
+        screen(null);
+    }
+
+    private void screen(Runnable navigateBack) {
+        backAction = navigateBack;
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(background);
         scroll.setFillViewport(true);
@@ -174,15 +174,26 @@ public final class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(18), dp(10), dp(18), dp(10));
-        TextView logo = text("UB", 23, foreground, true);
-        logo.setGravity(Gravity.CENTER);
-        logo.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        logo.setLetterSpacing(-2f / 23f);
-        logo.setIncludeFontPadding(false);
-        GradientDrawable logoFrame = surface(background, 12);
-        logoFrame.setStroke(dp(1), 0xff314967);
-        logo.setBackground(logoFrame);
-        header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        if (navigateBack == null) {
+            TextView logo = text("UB", 23, foreground, true);
+            logo.setGravity(Gravity.CENTER);
+            logo.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+            logo.setLetterSpacing(-2f / 23f);
+            logo.setIncludeFontPadding(false);
+            GradientDrawable logoFrame = surface(background, 12);
+            logoFrame.setStroke(dp(1), 0xff314967);
+            logo.setBackground(logoFrame);
+            header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        } else {
+            FrameLayout back = new FrameLayout(this);
+            NavigationIcon arrow = new NavigationIcon(this, 6, foreground);
+            arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            back.addView(arrow, new FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER));
+            back.setContentDescription("Back");
+            back.setFocusable(true);
+            back.setOnClickListener(view -> navigateBack.run());
+            header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        }
         add(shell, header, 0);
         View divider = new View(this);
         divider.setBackgroundColor(routeColor);
@@ -356,9 +367,8 @@ public final class MainActivity extends Activity {
         tab = "Learn";
         learnPage = PROJECTS;
         exercise = -1;
-        screen();
-        add(root, button("← Modules", false, this::showModules), 0);
-        add(root, text("PdP projects", 29, foreground, true), 16);
+        screen(this::showModules);
+        add(root, text("PdP projects", 29, foreground, true), 0);
         add(root, text("Library Management", 20, foreground, true), 20);
         add(root, text("Build a typed media catalogue in Haskell · 2 features", 15, muted, false), 6);
         add(root, button(projectStarted() ? "Open feature map →" : "Start project →", true, () -> {
@@ -377,11 +387,10 @@ public final class MainActivity extends Activity {
         tab = "Learn";
         learnPage = MAP;
         exercise = -1;
-        screen();
-        add(root, button("← Projects", false, this::showProjects), 0);
+        screen(this::showProjects);
         TextView section = text("PDP · SHEET 3", 11, blue, true);
         section.setLetterSpacing(.10f);
-        add(root, section, 12);
+        add(root, section, 0);
         add(root, text("Library Management", 29, foreground, true), 7);
         add(root, text("Build a typed media catalogue, one feature at a time.", 15, muted, false), 6);
         boolean[] completed = new boolean[Exercises.TITLES.length];
@@ -419,8 +428,6 @@ public final class MainActivity extends Activity {
 
     private void showProfile() {
         screen();
-        add(root, text("Profile", 29, foreground, true), 0);
-        add(root, text("Universität Bielefeld · Informatik", 15, muted, false), 8);
         FrameLayout identity = avatar(112, routeColor);
         identity.setContentDescription(avatarBitmap == null ? "Upload profile picture" : "Change profile picture");
         identity.setFocusable(true);
@@ -434,8 +441,10 @@ public final class MainActivity extends Activity {
             Gravity.BOTTOM | Gravity.END));
         LinearLayout.LayoutParams identityParams = new LinearLayout.LayoutParams(dp(112), dp(112));
         identityParams.gravity = Gravity.CENTER_HORIZONTAL;
-        identityParams.topMargin = dp(20);
         root.addView(identity, identityParams);
+        TextView affiliation = text("Universität Bielefeld · Informatik", 15, muted, false);
+        affiliation.setGravity(Gravity.CENTER);
+        add(root, affiliation, 12);
 
         int features = 0;
         for (int i = 0; i < Exercises.TITLES.length; i++) if (complete(i)) features++;
@@ -541,66 +550,83 @@ public final class MainActivity extends Activity {
 
     private void showExercise(int index) {
         exercise = index;
-        stage = complete(index) ? 2 : 0;
-        placed.clear();
-        blockOrder.clear();
-        for (int i = 0; i < Exercises.BLOCKS[index].length; i++) blockOrder.add(i);
-        Collections.shuffle(blockOrder);
-        renderExercise();
-    }
-
-    private void renderExercise() {
-        int index = exercise;
-        screen();
-        add(root, button("←  Feature map", false, this::showMap), 0);
-        add(root, text("Library Management · Sheet 3 · Exercise 1." + (index + 1),
-            13, blue, true), 16);
-        add(root, text(Exercises.TITLES[index], 29, foreground, true), 6);
-        LinearLayout steps = new LinearLayout(this);
-        String[] labels = {"Theory", "Theory quiz", "Practice"};
-        for (int i = 0; i < labels.length; i++) {
-            final int screenStage = i;
-            Button step = button(labels[i], i == stage, () -> {
-                stage = screenStage;
-                renderExercise();
-            });
-            step.setEnabled(i <= stage || complete(index));
-            steps.addView(step, new LinearLayout.LayoutParams(0, -2, 1));
+        screen(this::showMap);
+        add(root, text(Exercises.TITLES[index], 29, foreground, true), 0);
+        add(root, text("Steps", 17, muted, true), 16);
+        Exercises.Step[] steps = Exercises.STEPS[index];
+        for (int i = 0; i < steps.length; i++) {
+            final int selected = i;
+            boolean finished = stepComplete(index, i);
+            boolean available = i == 0 || stepComplete(index, i - 1);
+            Button button = button((i + 1) + ". " + steps[i].title + (finished ? "  ✓" : ""),
+                available && !finished, () -> openStep(selected));
+            button.setEnabled(available);
+            if (!available) button.setAlpha(.5f);
+            if (finished) button.setTextColor(green);
+            add(root, button, 10);
         }
-        add(root, steps, 14);
-        if (stage == 0) showTheory(index);
-        else if (stage == 1) showQuiz(index);
-        else showFeature(index);
-        add(root, syncLabel, 12);
         renderSync();
     }
 
-    private void showTheory(int index) {
-        add(root, text(Exercises.THEORY[index], 16, foreground, false), 16);
-        add(root, code(Exercises.EXAMPLES[index]), 10);
-        add(root, button("Take theory quiz →", true, () -> {
+    private boolean stepComplete(int index, int step) {
+        return complete(index) || state.getBoolean(stepKey(index, step), false);
+    }
+
+    private String stepKey(int index, int step) {
+        return "pdp_step:" + index + ":" + step;
+    }
+
+    private void openStep(int selected) {
+        stepIndex = selected;
+        stage = 0;
+        renderStep();
+    }
+
+    private void renderStep() {
+        int index = exercise;
+        Exercises.Step step = Exercises.STEPS[index][stepIndex];
+        screen(() -> {
+            if (stage == 0) showExercise(index);
+            else {
+                stage--;
+                renderStep();
+            }
+        });
+        String[] titles = {"Theory", "Quiz", "Practice"};
+        add(root, text(titles[stage], 13, blue, true), 0);
+        add(root, text(step.title, 28, foreground, true), 6);
+        if (stage == 0) showTheory(step);
+        else if (stage == 1) showQuiz(step);
+        else showPractice(step);
+        renderSync();
+    }
+
+    private void showTheory(Exercises.Step step) {
+        add(root, text(step.theory, 17, foreground, false), 12);
+        add(root, code(step.example), 10);
+        add(root, button("Take quiz", true, () -> {
             stage = 1;
-            renderExercise();
+            renderStep();
         }), 14);
     }
 
-    private void showQuiz(int index) {
-        add(root, text(Exercises.QUESTIONS[index], 19, foreground, true), 16);
+    private void showQuiz(Exercises.Step step) {
+        add(root, text(step.question, 18, foreground, true), 14);
         TextView feedback = text("", 15, muted, false);
-        Button next = button("Start practice →", true, () -> {
+        Button next = button("Start practice", true, () -> {
             stage = 2;
-            renderExercise();
+            renderStep();
         });
-        next.setEnabled(complete(index));
-        for (int i = 0; i < Exercises.OPTIONS[index].length; i++) {
-            final boolean correct = i == Exercises.ANSWERS[index];
-            add(root, button(Exercises.OPTIONS[index][i], false, () -> {
-                feedback.setText(correct ? "Correct. Continue to the feature." : "Try another answer.");
+        next.setEnabled(stepComplete(exercise, stepIndex));
+        for (int i = 0; i < step.answers.length; i++) {
+            boolean correct = i == step.correctAnswer;
+            add(root, button(step.answers[i], false, () -> {
+                feedback.setText(correct ? "Correct." : "Try again.");
                 feedback.setTextColor(correct ? green : errorColor);
-                next.setEnabled(correct || complete(index));
+                next.setEnabled(correct || stepComplete(exercise, stepIndex));
             }), 8);
         }
-        add(root, feedback, 12);
+        add(root, feedback, 8);
         add(root, next, 10);
     }
 
@@ -612,45 +638,44 @@ public final class MainActivity extends Activity {
         return snippet;
     }
 
-    private void showFeature(int index) {
-        add(root, text(Exercises.PROMPTS[index], 16, foreground, false), 16);
-        String[] blocks = Exercises.BLOCKS[index];
-        List<String> selected = new ArrayList<>();
-        for (int block : placed) selected.add(blocks[block]);
-        String prefix = Exercises.PREFIXES[index];
-        String assembled = (prefix + " " + String.join(" ", selected)).trim();
-        if (complete(index)) {
-            add(root, code(Exercises.source(index).trim()), 12);
-            add(root, text("✓ Feature completed", 16, green, true), 10);
+    private void showPractice(Exercises.Step step) {
+        int index = exercise;
+        int currentStep = stepIndex;
+        boolean last = currentStep + 1 == Exercises.STEPS[index].length;
+        add(root, text(step.prompt, 17, foreground, false), 12);
+        if (stepComplete(index, currentStep)) {
+            add(root, code(step.starter.replace("___", step.answer)), 10);
+            add(root, text(last ? "✓ Feature completed" : "✓ Step completed", 16, green, true), 12);
+            add(root, button(last ? "View steps" : "Next step", true, () -> {
+                if (last) showExercise(index);
+                else openStep(currentStep + 1);
+            }), 10);
+            if (last) add(root, syncLabel, 8);
             return;
         }
-        add(root, code(assembled.isEmpty() ? "Your Haskell code" : assembled), 12);
-        add(root, text("Tap the blocks in order.", 15, muted, false), 10);
-        for (int block : blockOrder) {
-            if (placed.contains(block)) continue;
-            add(root, button(blocks[block], false, () -> {
-                placed.add(block);
-                renderExercise();
-            }), 6);
+
+        add(root, code(step.starter), 10);
+        TextView feedback = text("", 15, errorColor, false);
+        Runnable pass = () -> {
+            SharedPreferences.Editor progress = state.edit().putBoolean(stepKey(index, currentStep), true);
+            if (last) progress.putString("pdp_solution" + index, Exercises.source(index));
+            if (!progress.commit()) {
+                feedback.setText("Could not save your step. Try again.");
+                return;
+            }
+            renderStep();
+            if (last) sync();
+        };
+        Button right = button(step.answer, false, pass);
+        Button wrong = button(step.distractor, false, () -> feedback.setText("Try again."));
+        if ((index + currentStep) % 2 == 0) {
+            add(root, right, 10);
+            add(root, wrong, 8);
+        } else {
+            add(root, wrong, 10);
+            add(root, right, 8);
         }
-        TextView result = text("", 15, errorColor, false);
-        add(root, button("Check code", true, () -> {
-            if (!placed.equals(java.util.Arrays.asList(0, 1, 2, 3))) {
-                result.setText("Try again. Check the order and remove unnecessary blocks.");
-                return;
-            }
-            if (!state.edit().putString("pdp_solution" + index, Exercises.source(index)).commit()) {
-                result.setText("Could not save your feature. Try again.");
-                return;
-            }
-            renderExercise();
-            sync();
-        }), 12);
-        if (!placed.isEmpty()) add(root, button("Remove last block", false, () -> {
-            placed.remove(placed.size() - 1);
-            renderExercise();
-        }), 8);
-        add(root, result, 10);
+        add(root, feedback, 8);
     }
 
     private boolean pending(int index) {
@@ -938,4 +963,3 @@ public final class MainActivity extends Activity {
         }
     }
 }
-
