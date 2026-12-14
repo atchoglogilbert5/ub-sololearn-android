@@ -40,7 +40,8 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String[] TABS = {"Home", "Work", "Learn", "Practice", "Settings"};
+    private static final String[] TABS = {"Work", "Learn", "Settings"};
+    private static final int[] TAB_ICONS = {1, 2, 4};
     private static final String[] OTHER_MODULES = {
         "Mathematik I", "Formale Logik", "Robotik", "Data Science",
         "KI Part 1", "Rechnerarchitektur", "Computing Devices", "Datenbanken"
@@ -48,6 +49,7 @@ public final class MainActivity extends Activity {
     private static final int MODULES = 0;
     private static final int PROJECTS = 1;
     private static final int MAP = 2;
+    private static final int PRACTICE = 3;
     private static final int PICK_PROFILE_PHOTO = 32;
     private static final String[] COMPANIES = {"adesso", "Capgemini", "Fraunhofer ISST"};
     private Typeface gamingFont;
@@ -76,7 +78,7 @@ public final class MainActivity extends Activity {
     private TextView profileUsername;
     private Button connectionButton;
     private Button repositoryButton;
-    private String tab = "Home";
+    private String tab = "Learn";
     private int learnPage = MODULES;
     private int stage;
     private int stepIndex;
@@ -127,10 +129,12 @@ public final class MainActivity extends Activity {
         if (!projectStarted() && (complete(0) || complete(1))) {
             state.edit().putBoolean("library_started", true).apply();
         }
-        openTab(saved == null ? "Home" : saved.getString("tab", "Home"));
+        String savedTab = saved == null ? "Learn" : saved.getString("tab", "Learn");
+        openTab(savedTab);
         if (saved != null && tab.equals("Learn")) {
             int restoredPage = saved.getInt("learnPage", MODULES);
             if (restoredPage == MAP && projectStarted()) showMap();
+            else if ("Practice".equals(savedTab) || restoredPage == PRACTICE) showPracticeHub();
             else if (restoredPage == PROJECTS) showProjects();
         }
         if (saved != null && tab.equals("Settings")) {
@@ -169,7 +173,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (backAction != null) backAction.run();
-        else if (!tab.equals("Home")) openTab("Home");
+        else if (!tab.equals("Learn")) openTab("Learn");
         else super.onBackPressed();
     }
 
@@ -247,7 +251,7 @@ public final class MainActivity extends Activity {
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
-            View icon = new NavigationIcon(this, i, darkMode ? 0xffd0d6df : foreground);
+            View icon = new NavigationIcon(this, TAB_ICONS[i], darkMode ? 0xffd0d6df : foreground);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
@@ -317,24 +321,13 @@ public final class MainActivity extends Activity {
 
     private void openTab(String destination) {
         if ("Profile".equals(destination)) destination = "Settings"; // restore older saved navigation state
+        if ("Home".equals(destination) || "Practice".equals(destination)) destination = "Learn";
         tab = destination;
         exercise = -1;
         switch (destination) {
             case "Learn":
                 showModules();
                 return;
-            case "Practice":
-                screen();
-                add(root, text("Practice", 29, foreground, true), 0);
-                if (!projectStarted()) {
-                    add(root, button("Find a project in Learn →", true, this::showModules), 12);
-                    break;
-                }
-                for (int i = 0; i < Exercises.TITLES.length; i++) {
-                    final int index = i;
-                    add(root, button(Exercises.TITLES[i], !complete(i), () -> showExercise(index)), 12);
-                }
-                break;
             case "Work":
                 screen();
                 add(root, text("Work", 29, foreground, true), 0);
@@ -351,8 +344,8 @@ public final class MainActivity extends Activity {
                 showSettings();
                 return;
             default:
-                screen();
-                break;
+                showModules();
+                return;
         }
         renderSync();
     }
@@ -388,6 +381,7 @@ public final class MainActivity extends Activity {
         exercise = -1;
         screen();
         add(root, text("Modules", 29, foreground, true), 0);
+        settingsRow("Practice", "Review and practise project exercises", this::showPracticeHub);
         LinearLayout pdp = column();
         pdp.setPadding(dp(16), dp(14), dp(16), dp(14));
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
@@ -436,6 +430,24 @@ public final class MainActivity extends Activity {
         }
         add(root, catalog, 10);
         add(root, text("Counts reflect projects available in SoloLearn.", 12, muted, false), 8);
+        renderSync();
+    }
+
+    private void showPracticeHub() {
+        tab = "Learn";
+        learnPage = PRACTICE;
+        exercise = -1;
+        screen(this::showModules);
+        add(root, text("Practice", 29, foreground, true), 0);
+        if (!projectStarted()) {
+            add(root, text("Start a project to practise its exercises.", 15, muted, false), 12);
+            add(root, button("Find a project in Learn", true, this::showModules), 12);
+        } else {
+            for (int i = 0; i < Exercises.TITLES.length; i++) {
+                final int index = i;
+                add(root, button(Exercises.TITLES[i], !complete(i), () -> showExercise(index)), 12);
+            }
+        }
         renderSync();
     }
 
@@ -792,7 +804,7 @@ public final class MainActivity extends Activity {
 
     private void showExercise(int index) {
         exercise = index;
-        screen(this::showMap);
+        screen(learnPage == PRACTICE ? this::showPracticeHub : this::showMap);
         add(root, text(Exercises.TITLES[index], 29, foreground, true), 0);
         Exercises.Step[] steps = Exercises.STEPS[index];
         int completed = 0;
@@ -1214,7 +1226,7 @@ public final class MainActivity extends Activity {
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MODULES) showModules();
-                    else if (exercise < 0 && tab.equals("Practice")) openTab("Practice");
+                    else if (exercise < 0 && tab.equals("Learn") && learnPage == PRACTICE) showPracticeHub();
                     Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
                 }
                 renderSync();
