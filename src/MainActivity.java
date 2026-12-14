@@ -73,6 +73,8 @@ public final class MainActivity extends Activity {
     private int buttonInk;
     private int routeColor;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService diagramWorker = Executors.newSingleThreadExecutor();
+    private android.webkit.WebView theoryImage;
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences state;
     private GitHub github;
@@ -110,7 +112,7 @@ public final class MainActivity extends Activity {
     private final java.util.ArrayList<TextView> eventClocks = new java.util.ArrayList<>();
     private final java.util.ArrayList<Long> eventDeadlines = new java.util.ArrayList<>();
     private final Runnable eventTick = this::updateEventClocks;
-    private static final long PDP_PREP_DEADLINE = java.time.ZonedDateTime.of(2026, 12, 14, 13, 30, 0, 0, java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli();
+    private static final long PDP_PREP_DEADLINE = java.time.ZonedDateTime.of(2026, 12, 14, 14, 0, 0, 0, java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli();
 
     @Override public void onCreate(Bundle saved) {
         state = getSharedPreferences("practice", MODE_PRIVATE);
@@ -200,6 +202,8 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         worker.shutdownNow();
+        diagramWorker.shutdownNow();
+        clearTheoryImage();
         super.onDestroy();
     }
 
@@ -225,6 +229,7 @@ public final class MainActivity extends Activity {
     }
 
     private void screen(Runnable navigateBack) {
+        clearTheoryImage();
         main.removeCallbacks(countdownTick);
         main.removeCallbacks(eventTick);
         eventClocks.clear();
@@ -408,7 +413,19 @@ public final class MainActivity extends Activity {
     }
     private org.json.JSONArray events() {
         try {
-            if (state.contains("study_events")) return new org.json.JSONArray(state.getString("study_events","[]"));
+            if (state.contains("study_events")) {
+                org.json.JSONArray saved = new org.json.JSONArray(state.getString("study_events","[]"));
+                if (!state.getBoolean("pdp_prep_1400_migrated",false)) {
+                    for (int i=0;i<saved.length();i++) {
+                        JSONObject event=saved.optJSONObject(i);
+                        if (event!=null && "pdp-fp-test-20261214".equals(event.optString("id"))
+                                && event.optLong("prep")==PDP_PREP_DEADLINE-30L*60000L)
+                            event.put("prep",PDP_PREP_DEADLINE);
+                    }
+                    state.edit().putString("study_events",saved.toString()).putBoolean("pdp_prep_1400_migrated",true).commit();
+                }
+                return saved;
+            }
             JSONObject test = new JSONObject().put("id","pdp-fp-test-20261214")
                 .put("title","PdP · Functional programming test").put("type","Test")
                 .put("location","Universität Bielefeld · Hörsaal Y-0-111")
@@ -416,7 +433,7 @@ public final class MainActivity extends Activity {
                 .put("end",eventMillis("2026-12-14 17:15"))
                 .put("prep",PDP_PREP_DEADLINE).put("estimatedEnd",true);
             org.json.JSONArray list = new org.json.JSONArray().put(test);
-            state.edit().putString("study_events",list.toString()).commit();
+            state.edit().putString("study_events",list.toString()).putBoolean("pdp_prep_1400_migrated",true).commit();
             return list;
         } catch (Exception invalid) { return new org.json.JSONArray(); }
     }
@@ -967,7 +984,7 @@ public final class MainActivity extends Activity {
 
     private void addPrepCountdown() {
         // This is a one-off test appointment, not a daily repeating deadline.
-        if (System.currentTimeMillis() >= PDP_PREP_DEADLINE + 4L * 60L * 60L * 1000L) return;
+        if (System.currentTimeMillis() >= eventMillis("2026-12-14 17:15")) return;
         LinearLayout notice = column();
         notice.setPadding(dp(16), dp(12), dp(16), dp(12));
         notice.setBackground(surface(panel, 14));
@@ -975,7 +992,7 @@ public final class MainActivity extends Activity {
         prepCountdown = text("", 30, darkMode ? 0xffff4545 : 0xffc90000, true);
         prepCountdown.setGravity(Gravity.CENTER_HORIZONTAL);
         add(notice, prepCountdown, 6);
-        add(notice, text("Start preparing at 13:30", 14, muted, false), 2);
+        add(notice, text("Start preparing at 14:00 · +30 min", 14, muted, false), 2);
         add(notice, text("Universität Bielefeld · Hörsaal Y-0-111", 15, foreground, true), 8);
         add(notice, text("16:00–17:15 (expected end) · 75 min", 14, foreground, false), 4);
         add(root, notice, 10);
@@ -1458,11 +1475,61 @@ public final class MainActivity extends Activity {
     private void showTheory(Exercises.Step step) {
         add(root, text(step.theory, 17, foreground, false), 12);
         add(root, code(step.example), 10);
+        addRemoteTheoryVisual(exercise,stepIndex);
         add(root, text(step.explanation, 16, muted, false), 10);
         add(root, button("Take quiz", true, () -> {
             stage = 1;
             renderStep();
         }), 14);
+    }
+
+    private void clearTheoryImage() {
+        if (theoryImage != null) {
+            android.view.ViewParent parent=theoryImage.getParent();
+            if(parent instanceof android.view.ViewGroup) ((android.view.ViewGroup)parent).removeView(theoryImage);
+            theoryImage.destroy();
+            theoryImage=null;
+        }
+    }
+
+    private void addRemoteTheoryVisual(int feature,int step) {
+        if (feature<0 || feature>=72) return;
+        final LinearLayout target=root;
+        final LinearLayout holder=column();
+        add(holder,text("Visual example",14,blue,true),0);
+        final TextView message=text("Loading diagram…",13,muted,false);
+        add(holder,message,5);
+        add(root,holder,12);
+        diagramWorker.execute(() -> {
+            try {
+                String svg=TheoryImages.load(getCacheDir(),feature,step);
+                int height=TheoryImages.height(svg);
+                String html=TheoryImages.imageHtml(svg);
+                main.post(() -> {
+                    if(isDestroyed() || root!=target || holder.getParent()!=target) return;
+                    holder.removeView(message);
+                    android.webkit.WebView image=new android.webkit.WebView(this);
+                    theoryImage=image;
+                    image.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                    android.webkit.WebSettings web=image.getSettings();
+                    web.setJavaScriptEnabled(false);
+                    web.setAllowFileAccess(false);
+                    web.setAllowContentAccess(false);
+                    web.setBlockNetworkLoads(true);
+                    image.setVerticalScrollBarEnabled(false);
+                    image.setHorizontalScrollBarEnabled(false);
+                    image.setContentDescription("Diagram explaining the theory example");
+                    int width=Math.max(dp(160),getResources().getDisplayMetrics().widthPixels-dp(40));
+                    holder.addView(image,new LinearLayout.LayoutParams(-1,Math.round(width*height/360f)));
+                    image.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+                });
+            } catch(Exception unavailable) {
+                main.post(() -> {
+                    if(!isDestroyed() && root==target && holder.getParent()==target)
+                        message.setText("Diagram unavailable offline. The text example is still available.");
+                });
+            }
+        });
     }
 
     private void showQuiz(Exercises.Step step) {
