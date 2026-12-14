@@ -707,6 +707,26 @@ public final class MainActivity extends Activity {
         return bigCount(data)==data.blocks.length;
     }
 
+    private boolean practiceSkipped(BigProjects.Project data) {
+        return data.skippable() && state.getBoolean(data.skipKey(),false);
+    }
+
+    private boolean pathPassable(int entry) {
+        return pathComplete(entry) || (entry<0 && practiceSkipped(BigProjects.PROJECTS[-entry-1]));
+    }
+
+    private void skipPractice(int p) {
+        BigProjects.Project data=BigProjects.PROJECTS[p];
+        if (!data.skippable() || !bigUnlocked(p)) return;
+        if (!state.edit().putBoolean(data.skipKey(),true).commit()) {
+            Toast.makeText(this,"Could not save skip status.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showProjects();
+        Toast.makeText(this,"Practice skipped. You can return later.",Toast.LENGTH_SHORT).show();
+        sync();
+    }
+
     private int pdpPathCompleted() {
         int count=0;
         for (int entry:PDP_PATH) if (pathComplete(entry)) count++;
@@ -716,7 +736,7 @@ public final class MainActivity extends Activity {
     private boolean pathUnlocked(int entry) {
         for (int previous:PDP_PATH) {
             if (previous==entry) return true;
-            if (!pathComplete(previous)) return false;
+            if (!pathPassable(previous)) return false;
         }
         return false;
     }
@@ -741,11 +761,15 @@ public final class MainActivity extends Activity {
         add(tile,text(data.goal,14,muted,false),5);
         add(tile,text(data.lines(done)+"/"+data.lines(total)+" lines · "+done+"/"+total+" steps",13,done==total?green:muted,false),8);
         add(tile,progressBar(done,total),5);
+        if (unlocked && data.skippable() && done<total) {
+            if (practiceSkipped(data)) add(tile,text("Skipped · resume whenever you like",13,muted,true),8);
+            else add(tile,button("Skip practice for now",false,() -> skipPractice(p)),8);
+        }
         add(root,tile,14);
     }
 
     private void addNextPathButton(int entry) {
-        if (!pathComplete(entry)) return;
+        if (!pathPassable(entry)) return;
         for (int i=0;i<PDP_PATH.length-1;i++) {
             if (PDP_PATH[i]!=entry) continue;
             final int next=PDP_PATH[i+1];
@@ -797,6 +821,11 @@ public final class MainActivity extends Activity {
         if (done==total) {
             add(root,text("✓ Project complete",17,green,true),10);
             addNextPathButton(-p-1);
+        } else if (data.skippable()) {
+            if (practiceSkipped(data)) {
+                add(root,text("Skipped · progress preserved",14,muted,true),8);
+                addNextPathButton(-p-1);
+            } else add(root,button("Skip practice for now",false,() -> skipPractice(p)),8);
         }
         bigRepositoryButton=button("Open project repository",false,() -> open("https://github.com/"+Uri.encode(state.getString("login",""))+"/"+Uri.encode(data.repoName())));
         add(root,bigRepositoryButton,8);
@@ -1475,21 +1504,11 @@ public final class MainActivity extends Activity {
     private void showTheory(Exercises.Step step) {
         String[] notes = TheoryNotes.forTitle(step.title);
         add(root, text(step.theory, 17, foreground, false), 12);
-        add(root, text("Code and examples", 20, foreground, true), 18);
-        String target = step.starter.replace("___", step.answer);
-        add(root, text("Code to learn / worked solution", 13, blue, true), 7);
-        add(root, code(target), 4);
-        if (!step.example.equals(target)) {
-            add(root, text("Example", 13, blue, true), 10);
-            add(root, code(step.example), 4);
-        }
-        add(root, text(step.explanation, 16, muted, false), 8);
-        if (!notes[2].isEmpty() && !notes[2].equals(target) && !notes[2].equals(step.example)) {
-            add(root, text("Another example", 13, blue, true), 10);
-            add(root, code(notes[2]), 4);
-        }
+        add(root, text("Code", 20, foreground, true), 18);
+        String target = TheoryCode.complete(exercise, step);
+        add(root, code(target), 6);
         addRemoteTheoryVisual(exercise,stepIndex);
-        addTheorySection("Syntax", notes[0]);
+        addTheorySection("Syntax", TheoryCode.syntax(target,notes[0]));
         addTheorySection("Variables", notes[1]);
         add(root, button("Take quiz", true, () -> {
             stage = 1;

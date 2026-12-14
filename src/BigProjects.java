@@ -31,6 +31,8 @@ final class BigProjects {
         String startKey() { return "big_started:" + id; }
         String countKey() { return "big_count:" + id; }
         String uploadedKey() { return "big_uploaded:" + id; }
+        boolean skippable() { return id.startsWith("pdp-practice-") && id.endsWith("-r2"); }
+        String skipKey() { return "big_skipped:" + id; }
     }
 
     // Add each module's independently authored, buildable program here.

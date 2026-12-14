@@ -214,6 +214,15 @@ final class GitHub {
             int cloud=Math.max(0,Math.min(data.blocks.length,record.optInt("completed",0)));
             boolean localStarted=settings.getBoolean(data.startKey(),false);
             boolean mergedStarted=localStarted||record.optBoolean("started")||local>0||cloud>0;
+            if (data.skippable()) {
+                boolean localSkipped=settings.getBoolean(data.skipKey(),false);
+                boolean mergedSkipped=localSkipped||record.optBoolean("skipped",false);
+                if (mergedSkipped) {
+                    record.put("skipped",true);
+                    big.put(data.id,record);
+                    if (!localSkipped) { editor.putBoolean(data.skipKey(),true); restored=true; }
+                }
+            }
             if (mergedStarted) {
                 record.put("started",true).put("completed",Math.max(local,cloud));
                 big.put(data.id,record);
