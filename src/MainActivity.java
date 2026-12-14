@@ -879,6 +879,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showExercise(int index) {
+        selectedProject = Exercises.projectOf(index);
         exercise = index;
         screen(learnPage == PRACTICE ? this::showPracticeHub : this::showMap);
         add(root, text(Exercises.TITLES[index], 29, foreground, true), 0);
@@ -898,7 +899,39 @@ public final class MainActivity extends Activity {
             if (finished) button.setTextColor(green);
             add(root, button, 10);
         }
+        if (completed == steps.length) {
+            add(root, button(nextFeatureLabel(index), true, () -> advanceFeature(index)), 16);
+        }
         renderSync();
+    }
+
+    private int nextFeature(int index) {
+        int[] features = Exercises.PROJECTS[Exercises.projectOf(index)].features;
+        for (int i=0; i<features.length-1; i++) {
+            if (features[i] == index) return features[i+1];
+        }
+        return -1;
+    }
+
+    private String nextFeatureLabel(int index) {
+        return nextFeature(index) >= 0 ? "Next feature →" : "Back to project →";
+    }
+
+    private void advanceFeature(int index) {
+        int next = nextFeature(index);
+        if (next < 0) {
+            if (learnPage == PRACTICE) showPracticeHub();
+            else showMap();
+            return;
+        }
+        showExercise(next);
+        for (int step=0; step<Exercises.STEPS[next].length; step++) {
+            if (!stepComplete(next,step)) {
+                openStep(step);
+                return;
+            }
+        }
+        // If the next feature was already completed, show its steps for review.
     }
 
     private boolean stepComplete(int index, int step) {
@@ -981,11 +1014,14 @@ public final class MainActivity extends Activity {
         if (stepComplete(index, currentStep)) {
             add(root, code(step.starter.replace("___", step.answer)), 10);
             add(root, text(last ? "✓ Feature completed" : "✓ Step completed", 16, green, true), 12);
-            add(root, button(last ? "View steps" : "Next step", true, () -> {
-                if (last) showExercise(index);
+            add(root, button(last ? nextFeatureLabel(index) : "Next step →", true, () -> {
+                if (last) advanceFeature(index);
                 else openStep(currentStep + 1);
             }), 10);
-            if (last) add(root, syncLabel, 8);
+            if (last) {
+                add(root, button("View steps", false, () -> showExercise(index)), 8);
+                add(root, syncLabel, 8);
+            }
             return;
         }
 
