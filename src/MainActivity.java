@@ -1028,8 +1028,15 @@ public final class MainActivity extends Activity {
         return "pdp_repo_uploaded:" + name + ":" + Exercises.FILES[feature];
     }
 
+    private String practiceUploadedKey(String name, int feature, int step) {
+        return "pdp_practice_uploaded:" + name + ":" + Exercises.FILES[feature] + ":" + step;
+    }
+
     private boolean pending(int index) {
         String name = projectRepositoryName(Exercises.projectOf(index));
+        for (int step=0; step<Exercises.STEPS[index].length; step++) {
+            if (stepComplete(index,step) && !state.getBoolean(practiceUploadedKey(name,index,step),false)) return true;
+        }
         return !state.getString("pdp_solution" + index, "").equals(state.getString(uploadedKey(name, index), ""));
     }
 
@@ -1278,6 +1285,16 @@ public final class MainActivity extends Activity {
                         for (int i : Exercises.PROJECTS[p].features) {
                             String solution = state.getString("pdp_solution" + i, "");
                             String uploaded = uploadedKey(name, i);
+                            for (int step=0; step<Exercises.STEPS[i].length; step++) {
+                                if (!stepComplete(i,step)) continue;
+                                String key=practiceUploadedKey(name,i,step);
+                                if (state.getBoolean(key,false)) continue;
+                                // A separate immutable record for each completed practice, including
+                                // partial features and practices completed before this upgrade.
+                                github.uploadPractice(repo,token,i,step);
+                                if (!state.edit().putBoolean(key,true).commit())
+                                    throw new IOException("Could not save practice upload state.");
+                            }
                             if (solution.isEmpty() || solution.equals(state.getString(uploaded, ""))) continue;
                             github.upload(repo, token, i, solution);
                             if (!state.edit().putString(uploaded, solution).commit())

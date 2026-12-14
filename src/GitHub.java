@@ -270,14 +270,31 @@ final class GitHub {
         return bytes == null ? "" : encode(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
+    void uploadPractice(String repo, String token, int exercise, int stepIndex) throws Exception {
+        Exercises.Step step=Exercises.STEPS[exercise][stepIndex];
+        String file=Exercises.FILES[exercise];
+        String path="practice/" + file + "/step-" + (stepIndex+1) + ".txt";
+        String answer=step.starter.replace("___",step.answer);
+        String content="Feature: " + Exercises.TITLES[exercise] + "\nPractice: " + step.title
+            + "\n\n" + step.prompt + "\n\n" + answer + "\n";
+        // Never overwrite an existing practice record: it documents a completed activity.
+        putSolution(repo, token, path, content, "Complete practice: " + Exercises.TITLES[exercise]
+            + " / " + step.title, true);
+    }
+
     void upload(String repo, String token, int exercise, String source) throws Exception {
-        String path = repo + "/contents/" + Exercises.FILES[exercise];
+        putSolution(repo, token, Exercises.FILES[exercise], source,
+            "Complete " + Exercises.TITLES[exercise], false);
+    }
+
+    private void putSolution(String repo, String token, String file, String source, String message,
+            boolean preserveExisting) throws Exception {
+        String path = repo + "/contents/" + file;
         String encoded = encode(source.getBytes(StandardCharsets.UTF_8));
-        JSONObject body = new JSONObject().put("message", "Complete " + Exercises.TITLES[exercise])
-            .put("content", encoded);
+        JSONObject body = new JSONObject().put("message", message).put("content", encoded);
         try {
             JSONObject existing = api("GET", path, token, null);
-            if (encoded.equals(existing.optString("content").replaceAll("\\s", ""))) return;
+            if (preserveExisting || encoded.equals(existing.optString("content").replaceAll("\\s", ""))) return;
             body.put("sha", existing.getString("sha"));
         } catch (HttpError error) {
             if (error.status != 404) throw error;
