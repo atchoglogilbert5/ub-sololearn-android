@@ -8,6 +8,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+# Keep the password out of command-line arguments and public source.
+$env:UB_SIGN_PASSWORD = if ($env:UB_KEYSTORE_PASSWORD) { $env:UB_KEYSTORE_PASSWORD } else { 'changeit' }
 $javaHomeProperty = java -XshowSettings:properties -version 2>&1 |
     Select-String 'java\.home\s*=\s*(.+)' | Select-Object -First 1
 $env:JAVA_HOME = $javaHomeProperty.Matches[0].Groups[1].Value.Trim()
@@ -41,8 +43,12 @@ $compiled = Join-Path $build 'resources.zip'
 & (Join-Path $tools 'aapt2.exe') link -I $platform --manifest $manifest --version-code 24 --version-name '0.4.4' -o $unsigned $compiled
 & (Join-Path $jdk 'jar.exe') uf $unsigned -C $build classes.dex
 & (Join-Path $tools 'zipalign.exe') -f -p 4 $unsigned $aligned
-if (-not (Test-Path -LiteralPath $signingKey)) {
-    & (Join-Path $jdk 'keytool.exe') -genkeypair -keystore $signingKey -storepass changeit -keypass changeit -alias ub-sololearn -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=UB Sololearn MVP'
+if (-not (Test-Path -LiteralPath $signingKey -PathType Leaf)) {
+    throw 'Signing key missing. Generate or recover a permanent signing key before building.'
 }
-& (Join-Path $tools 'apksigner.bat') sign --ks $signingKey --ks-key-alias ub-sololearn --ks-pass pass:changeit --v4-signing-enabled false --out $output $aligned
-& (Join-Path $tools 'apksigner.bat') verify --verbose $output
+try {
+    & (Join-Path $tools 'apksigner.bat') sign --ks $signingKey --ks-key-alias ub-sololearn --ks-pass env:UB_SIGN_PASSWORD --key-pass env:UB_SIGN_PASSWORD --v4-signing-enabled false --out $output $aligned
+    & (Join-Path $tools 'apksigner.bat') verify --verbose --print-certs $output
+} finally {
+    Remove-Item Env:UB_SIGN_PASSWORD -ErrorAction SilentlyContinue
+}

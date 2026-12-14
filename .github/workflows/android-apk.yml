@@ -18,6 +18,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
+      - name: Require permanent signing key
+        shell: pwsh
+        env:
+          UB_KEYSTORE_BASE64: ${{ secrets.UB_KEYSTORE_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UB_KEYSTORE_BASE64)) {
+            throw 'Configure the permanent UB_KEYSTORE_BASE64 repository secret. Refusing to generate a different signing key for an app update.'
+          }
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -44,6 +52,7 @@ jobs:
         shell: pwsh
         env:
           UB_KEYSTORE_BASE64: ${{ secrets.UB_KEYSTORE_BASE64 }}
+          UB_KEYSTORE_PASSWORD: ${{ secrets.UB_KEYSTORE_PASSWORD }}
           UB_OAUTH_CLIENT_ID: ${{ vars.UB_OAUTH_CLIENT_ID }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -52,16 +61,11 @@ jobs:
           if (-not $match.Success) { throw 'Cannot determine APK version' }
           $version = $match.Groups[1].Value
           $key = Join-Path $env:RUNNER_TEMP 'ub-signing.jks'
-          $suffix = '-test'
           try {
-            if ($env:UB_KEYSTORE_BASE64) {
-              [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:UB_KEYSTORE_BASE64))
-              $suffix = ''
-            } else {
-              Write-Warning 'No original signing key configured. This test APK cannot update an existing installation signed by another key.'
-            }
+            [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:UB_KEYSTORE_BASE64))
+            if ((Get-Item $key).Length -eq 0) { throw 'Signing keystore is empty' }
             New-Item -ItemType Directory -Force ./dist | Out-Null
-            $output = Join-Path (Resolve-Path ./dist).Path "UB-Sololearn-v$version$suffix.apk"
+            $output = Join-Path (Resolve-Path ./dist).Path "UB-Sololearn-v$version.apk"
             ./build.ps1 -PlatformJar (Join-Path $env:UB_ANDROID_SDK 'platforms/android-35/android.jar') -BuildTools (Join-Path $env:UB_ANDROID_SDK 'build-tools/35.0.1') -OutputApk $output -KeyStore $key -ClientId "$env:UB_OAUTH_CLIENT_ID"
             if (-not (Test-Path $output)) { throw 'APK not created' }
           } finally {

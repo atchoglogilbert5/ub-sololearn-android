@@ -8,10 +8,16 @@ Use PowerShell 7, a JDK, Android SDK Platform 35, and Android SDK Build Tools 35
 
     ./build.ps1 -PlatformJar path/to/android.jar -BuildTools path/to/build-tools -OutputApk UB-Sololearn.apk -KeyStore path/to/local-keystore.jks -ClientId YOUR_PUBLIC_GITHUB_OAUTH_CLIENT_ID
 
-Use a GitHub OAuth app with Device Flow enabled. The public Client ID can be passed at build time or entered during setup. Keep the signing key outside Git and reuse it for upgrades. The build script uses a local MVP signing key when none exists at the supplied path.
+Use a GitHub OAuth app with Device Flow enabled. The public Client ID can be passed at build time or entered during setup. Keep the signing key outside Git and reuse it for upgrades. The build refuses to generate a replacement signing key. Provide the original keystore for updates, or create one permanent key for a new installation.
 
 Sign in to GitHub in Profile and start Library Management in Learn to create its private practice repository. Passing solutions are committed to that repository as Haskell files. Gmail authorization is not configured in this MVP. Profile photos and manually recorded applications are saved on the device.
 
 ## Study progress backup
 
 Version 0.4.4 creates `ub-sololearn-progress` as a private repository in the signed-in GitHub account. On sign-in, app resume, step completion, or manual sync in Profile, it merges completed learning steps and project-start state into `progress.json`. Existing local progress is retained. Use the same GitHub account on another device to restore progress. Credentials, photos and application checkboxes are not uploaded. The repository must remain private and have the description `UB Sololearn private study progress.`. Coding solutions continue to use their separate repository.
+
+## Permanent APK signing and GitHub connection
+
+The GitHub Actions workflow requires repository secret `UB_KEYSTORE_BASE64` (the permanent keystore encoded as Base64). Set `UB_KEYSTORE_PASSWORD` if the key does not use the legacy local password. The keystore alias is `ub-sololearn`; its key and store passwords must match. Never commit the keystore or its Base64 value to this public repository. Retain a secure backup and reuse exactly the same signing key for future updates.
+
+Optionally set the public repository Actions variable `UB_OAUTH_CLIENT_ID` to your own OAuth app's Client ID with Device Flow enabled. This removes the need to manually enter the ID on a fresh install. OAuth access tokens remain encrypted locally in Android Keystore and are not uploaded to the progress repository. Installing an update over the existing installation with the same signing key preserves app data and sign-in; a full uninstall clears the local connection. Reconnect to restore previously synchronized study progress.
