@@ -49,6 +49,9 @@ public final class MainActivity extends Activity {
     private static final int MAP = 2;
     private static final int PRACTICE = 3;
     private static final int BIG_PROJECT = 4;
+    // Nonnegative entries identify Learn projects. Negative entries identify Practice/Capstone.
+    // Order matches the four exercise groups, without showing material references to the learner.
+    private static final int[] PDP_PATH = {1,2,3,4,5,6,-2,7,8,9,10,-3,0,11,12,13,-4,14,15,16,17,-5,-1};
     private int selectedBigProject = 0;
     private Button bigRepositoryButton;
     private static final int PICK_PROFILE_PHOTO = 32;
@@ -400,15 +403,15 @@ public final class MainActivity extends Activity {
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
         LinearLayout pdpRow = new LinearLayout(this);
         pdpRow.setGravity(Gravity.CENTER_VERTICAL);
-        int pdpDone = pdpCompletedProjects();
-        int pdpStatus = moduleStatusColor(pdpDone, Exercises.PROJECTS.length);
+        int pdpDone = pdpPathCompleted();
+        int pdpStatus = moduleStatusColor(pdpDone, PDP_PATH.length);
         TextView pdpTitle = text("Prinzipien der Programmierung", 17, pdpStatus, true);
         pdpRow.addView(pdpTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        pdpRow.addView(text(pdpDone + "/" + Exercises.PROJECTS.length, 16, pdpStatus, true));
+        pdpRow.addView(text(pdpDone + "/" + PDP_PATH.length, 16, pdpStatus, true));
         pdpRow.addView(text("  ›", 24, pdpStatus, false));
         add(pdp, pdpRow, 0);
         add(pdp, text("Projects completed", 12, muted, false), 4);
-        pdp.setContentDescription("Prinzipien der Programmierung, " + pdpCompletedProjects() + " of " + Exercises.PROJECTS.length + " projects completed");
+        pdp.setContentDescription("Prinzipien der Programmierung, " + pdpPathCompleted() + " of " + PDP_PATH.length + " projects completed");
         pdp.setFocusable(true);
         pdp.setOnClickListener(v -> showProjects());
         add(root, pdp, 18);
@@ -487,29 +490,62 @@ public final class MainActivity extends Activity {
     }
 
     private void showPracticeHub() {
-        tab = "Learn";
-        learnPage = PRACTICE;
-        exercise = -1;
-        screen(this::showModules);
-        add(root, text("Practice", 29, foreground, true), 0);
-        add(root, text("Build a complete program, one correct code choice at a time.", 16, muted, false), 8);
-        for (int p=0; p<BigProjects.PROJECTS.length; p++) {
-            final int index=p;
-            BigProjects.Project data=BigProjects.PROJECTS[p];
-            int done=bigCount(data), total=data.blocks.length;
-            LinearLayout tile=column();
-            tile.setPadding(dp(16),dp(14),dp(16),dp(14));
-            tile.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),surface(panel,16),null));
-            tile.setFocusable(true);
-            tile.setOnClickListener(v -> startBigProject(index));
-            add(tile,text(data.module,12,muted,true),0);
-            add(tile,text(data.title,22,foreground,true),5);
-            add(tile,text(data.goal,14,muted,false),5);
-            add(tile,text(data.lines(done)+"/"+data.lines(total)+" lines · "+done+"/"+total+" steps",13,done==total?green:muted,false),8);
-            add(tile,progressBar(done,total),5);
-            add(root,tile,14);
+        showProjects();
+    }
+
+    private boolean pathComplete(int entry) {
+        if (entry>=0) return projectCompletedFeatures(entry)==Exercises.PROJECTS[entry].features.length;
+        BigProjects.Project data=BigProjects.PROJECTS[-entry-1];
+        return bigCount(data)==data.blocks.length;
+    }
+
+    private int pdpPathCompleted() {
+        int count=0;
+        for (int entry:PDP_PATH) if (pathComplete(entry)) count++;
+        return count;
+    }
+
+    private boolean pathUnlocked(int entry) {
+        for (int previous:PDP_PATH) {
+            if (previous==entry) return true;
+            if (!pathComplete(previous)) return false;
         }
-        renderSync();
+        return false;
+    }
+
+    private boolean bigUnlocked(int p) { return pathUnlocked(-p-1); }
+
+    private void addBigProjectCard(int p) {
+        BigProjects.Project data=BigProjects.PROJECTS[p];
+        int done=bigCount(data), total=data.blocks.length;
+        boolean unlocked=bigUnlocked(p);
+        LinearLayout tile=column();
+        tile.setPadding(dp(16),dp(14),dp(16),dp(14));
+        GradientDrawable frame=surface(panel,16);
+        frame.setStroke(dp(1),unlocked?blue:routeColor);
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),frame,null));
+        tile.setFocusable(unlocked);
+        tile.setEnabled(unlocked);
+        if (unlocked) tile.setOnClickListener(v -> startBigProject(p));
+        else tile.setAlpha(.46f);
+        add(tile,text(p==0?"CAPSTONE":"PRACTICE",12,unlocked?blue:muted,true),0);
+        add(tile,text(data.title+(unlocked?"  ›":"  🔒"),21,foreground,true),5);
+        add(tile,text(data.goal,14,muted,false),5);
+        add(tile,text(data.lines(done)+"/"+data.lines(total)+" lines · "+done+"/"+total+" steps",13,done==total?green:muted,false),8);
+        add(tile,progressBar(done,total),5);
+        add(root,tile,14);
+    }
+
+    private void addNextPathButton(int entry) {
+        if (!pathComplete(entry)) return;
+        for (int i=0;i<PDP_PATH.length-1;i++) {
+            if (PDP_PATH[i]!=entry) continue;
+            final int next=PDP_PATH[i+1];
+            if (pathUnlocked(next)) add(root,button("Next project →",true,() -> {
+                if (next>=0) startProject(next); else startBigProject(-next-1);
+            }),14);
+            return;
+        }
     }
 
     private int bigCount(BigProjects.Project data) {
@@ -517,6 +553,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startBigProject(int p) {
+        if (!bigUnlocked(p)) { Toast.makeText(this,"Finish the previous project first.",Toast.LENGTH_SHORT).show(); return; }
         BigProjects.Project data=BigProjects.PROJECTS[p];
         if (!state.edit().putBoolean(data.startKey(),true).commit()) {
             Toast.makeText(this,"Could not save your project.",Toast.LENGTH_SHORT).show();
@@ -527,6 +564,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showBigProject(int p) {
+        if (!bigUnlocked(p)) { showProjects(); return; }
         selectedBigProject=p;
         tab="Learn";
         learnPage=BIG_PROJECT;
@@ -540,7 +578,8 @@ public final class MainActivity extends Activity {
         add(root,progressBar(done,total),6);
         if (done == total) {
             add(root,text("✓ Project complete",22,green,true),18);
-            add(root,button("View program",true,() -> showBigSource(p)),12);
+            addNextPathButton(-p-1);
+            add(root,button("View program",false,() -> showBigSource(p)),12);
         } else {
             BigProjects.Block block=data.blocks[done];
             add(root,text("Build step "+(done+1),14,blue,true),16);
@@ -651,11 +690,7 @@ public final class MainActivity extends Activity {
         return count;
     }
 
-    private boolean projectUnlocked(int p) {
-        for (int i=0; i<p; i++)
-            if (projectCompletedFeatures(i) < Exercises.PROJECTS[i].features.length) return false;
-        return true;
-    }
+    private boolean projectUnlocked(int p) { return pathUnlocked(p); }
 
     private void startProject(int p) {
         if (!projectUnlocked(p)) {
@@ -678,13 +713,15 @@ public final class MainActivity extends Activity {
         learnPage = PROJECTS;
         exercise = -1;
         screen(this::showModules);
-        int totalProjects = Exercises.PROJECTS.length;
-        int completedProjects = pdpCompletedProjects();
+        int totalProjects = PDP_PATH.length;
+        int completedProjects = pdpPathCompleted();
         add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
         add(root, text(completedProjects + "/" + totalProjects + " projects completed", 16, muted, false), 8);
         add(root, progressBar(completedProjects, totalProjects), 8);
-        for (int p=0; p<totalProjects; p++) addProjectCard(p);
-        settingsRow("Capstone project", "Functional Programming Lab", () -> startBigProject(0));
+        for (int entry:PDP_PATH) {
+            if (entry>=0) addProjectCard(entry);
+            else addBigProjectCard(-entry-1);
+        }
         renderSync();
     }
 
@@ -750,6 +787,7 @@ public final class MainActivity extends Activity {
         mapParams.gravity = Gravity.CENTER_HORIZONTAL;
         mapParams.topMargin = dp(16);
         root.addView(map, mapParams);
+        addNextPathButton(selectedProject);
         add(root, syncLabel, 8);
         repositoryButton = button("Open project repository", false, () -> open(
             "https://github.com/" + Uri.encode(state.getString("login", ""))

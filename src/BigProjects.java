@@ -34,6 +34,13 @@ final class BigProjects {
     }
 
     // Add each module's independently authored, buildable program here.
-    static final Project[] PROJECTS = {CapstonePdp.create()};
+    static final Project[] PROJECTS = catalogue();
+    private static Project[] catalogue() {
+        Project[] practice=PracticePdp.create();
+        Project[] projects=new Project[practice.length+1];
+        projects[0]=CapstonePdp.create(); // Keep the existing capstone index and repository.
+        System.arraycopy(practice,0,projects,1,practice.length);
+        return projects;
+    }
     private BigProjects() {}
 }
