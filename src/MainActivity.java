@@ -490,7 +490,10 @@ public final class MainActivity extends Activity {
             Exercises.Project project = Exercises.PROJECTS[p];
             add(root, text(project.title, 20, foreground, true), 18);
             for (int index : project.features) {
-                add(root, button(Exercises.TITLES[index] + (complete(index) ? " ✓" : ""), !complete(index), () -> showExercise(index)), 8);
+                Button practice = button(Exercises.TITLES[index] + (complete(index) ? " ✓" : ""), !complete(index), () -> showExercise(index));
+                practice.setEnabled(projectUnlocked(p));
+                if (!projectUnlocked(p)) practice.setAlpha(.46f);
+                add(root, practice, 8);
             }
         }
         renderSync();
@@ -527,7 +530,17 @@ public final class MainActivity extends Activity {
         return count;
     }
 
+    private boolean projectUnlocked(int p) {
+        for (int i=0; i<p; i++)
+            if (projectCompletedFeatures(i) < Exercises.PROJECTS[i].features.length) return false;
+        return true;
+    }
+
     private void startProject(int p) {
+        if (!projectUnlocked(p)) {
+            Toast.makeText(this, "Finish the previous projects first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         SharedPreferences.Editor editor=state.edit().putBoolean("pdp_project_started:" + Exercises.PROJECTS[p].id, true);
         if (p==0) editor.putBoolean("library_started", true);
         if (!editor.commit()) {
@@ -549,13 +562,7 @@ public final class MainActivity extends Activity {
         add(root, text("Prinzipien der Programmierung", 29, foreground, true), 0);
         add(root, text(completedProjects + "/" + totalProjects + " projects completed", 16, muted, false), 8);
         add(root, progressBar(completedProjects, totalProjects), 8);
-        add(root, text("Library Management", 20, foreground, true), 18);
-        addProjectCard(0);
-        for (int sheet=1; sheet<=4; sheet++) {
-            add(root, text("FP · Übungszettel " + sheet, 20, foreground, true), 22);
-            for (int p=1; p<totalProjects; p++)
-                if (Integer.parseInt(Exercises.PROJECTS[p].id.substring(2,4))==sheet) addProjectCard(p);
-        }
+        for (int p=0; p<totalProjects; p++) addProjectCard(p);
         renderSync();
     }
 
@@ -567,15 +574,18 @@ public final class MainActivity extends Activity {
         GradientDrawable tile = surface(panel, 16);
         tile.setStroke(dp(1), routeColor);
         project.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), tile, null));
-        project.setContentDescription(data.title + ", " + done + " of " + total + " features completed");
-        project.setFocusable(true);
-        project.setOnClickListener(v -> startProject(p));
+        boolean unlocked = projectUnlocked(p);
+        project.setContentDescription(data.title + ", " + done + " of " + total + " features completed" + (unlocked ? "" : ", locked"));
+        project.setFocusable(unlocked);
+        project.setEnabled(unlocked);
+        if (unlocked) project.setOnClickListener(v -> startProject(p));
+        else project.setAlpha(.46f);
         LinearLayout titleRow=new LinearLayout(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.addView(text(data.title, 20, foreground, true),new LinearLayout.LayoutParams(0,-2,1));
-        titleRow.addView(text(done + "/" + total + " ›",16,moduleStatusColor(done,total),true));
+        titleRow.addView(text(done + "/" + total + (unlocked ? " ›" : " 🔒"),16,unlocked ? moduleStatusColor(done,total) : muted,true));
         add(project,titleRow,0);
-        add(project,text(data.sheet(),12,muted,false),3);
+        if (!unlocked) add(project,text("Locked",12,muted,false),3);
         add(project,progressBar(done,total),8);
         add(root,project,10);
     }
@@ -591,15 +601,13 @@ public final class MainActivity extends Activity {
     }
 
     private void showMap() {
+        if (!projectUnlocked(selectedProject)) { showProjects(); return; }
         tab = "Learn";
         learnPage = MAP;
         exercise = -1;
         screen(this::showProjects);
         Exercises.Project data = Exercises.PROJECTS[selectedProject];
-        TextView section = text(data.sheet(), 11, blue, true);
-        section.setLetterSpacing(.10f);
-        add(root, section, 0);
-        add(root, text(data.title, 29, foreground, true), 7);
+        add(root, text(data.title, 29, foreground, true), 0);
         boolean[] completed = new boolean[data.features.length];
         String[] names = new String[data.features.length];
         int count = 0;
@@ -879,6 +887,10 @@ public final class MainActivity extends Activity {
     }
 
     private void showExercise(int index) {
+        if (!projectUnlocked(Exercises.projectOf(index))) {
+            Toast.makeText(this, "Finish the previous projects first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         selectedProject = Exercises.projectOf(index);
         exercise = index;
         screen(learnPage == PRACTICE ? this::showPracticeHub : this::showMap);
