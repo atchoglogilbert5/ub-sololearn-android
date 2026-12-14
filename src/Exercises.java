@@ -65,30 +65,32 @@ final class Exercises {
     };
 
     static final class Project {
-        final String id, title;
+        final String id, title, repositoryName;
         final int[] features;
-        Project(String id, String title, int[] features) { this.id=id; this.title=title; this.features=features; }
+        Project(String id, String title, String repositoryName, int[] features) {
+            this.id=id; this.title=title; this.repositoryName=repositoryName; this.features=features;
+        }
         String sheet() { return "FP · Sheet " + Integer.parseInt(id.substring(2,4)) + " · Exercise " + Integer.parseInt(id.substring(5,7)); }
     }
     static final Project[] PROJECTS = {
-        new Project("FP03A01","Library Management",new int[]{0,1,2,3,4}),
-        new Project("FP01A01","Number Relations Explorer",new int[]{5,6,7,8,9,10}),
-        new Project("FP01A02","Formula Builder",new int[]{11,12,13,14}),
-        new Project("FP01A03","Expression Evaluator",new int[]{15,16,17,18}),
-        new Project("FP01A04","Typed Utility Toolkit",new int[]{19,20,21,22,23}),
-        new Project("FP01A05","Coordinate Classifier",new int[]{24,25,26}),
-        new Project("FP01A06","Digital Logic Switch",new int[]{27,28}),
-        new Project("FP02A01","Factorial Calculator",new int[]{29,30,31}),
-        new Project("FP02A02","List Cleaner and Comparator",new int[]{32,33}),
-        new Project("FP02A03","Safe Data Filter",new int[]{34,35}),
-        new Project("FP02A04","List Analytics Engine",new int[]{36,37,38,39,40,41}),
-        new Project("FP03A02","Search Tree Engine",new int[]{42,43,44,45,46}),
-        new Project("FP03A03","Number and Pair Generator",new int[]{47,48,49,50,51}),
-        new Project("FP03A04","List Query Toolkit",new int[]{52,53,54,55,56}),
-        new Project("FP04A01","Countdown Game Solver",new int[]{57,58,59,60,61}),
-        new Project("FP04A02","Sorting Simulator",new int[]{62,63,64}),
-        new Project("FP04A03","Custom Sorting Toolkit",new int[]{65,66,67}),
-        new Project("FP04A04","Tree-Based Sorting Engine",new int[]{68,69,70,71})
+        new Project("FP03A01","Library Management","pdp-library-management-fp03a01",new int[]{0,1,2,3,4}),
+        new Project("FP01A01","Number Relations Explorer","pdp-number-relations-explorer-fp01a01",new int[]{5,6,7,8,9,10}),
+        new Project("FP01A02","Formula Builder","pdp-formula-builder-fp01a02",new int[]{11,12,13,14}),
+        new Project("FP01A03","Expression Evaluator","pdp-expression-evaluator-fp01a03",new int[]{15,16,17,18}),
+        new Project("FP01A04","Typed Utility Toolkit","pdp-typed-utility-toolkit-fp01a04",new int[]{19,20,21,22,23}),
+        new Project("FP01A05","Coordinate Classifier","pdp-coordinate-classifier-fp01a05",new int[]{24,25,26}),
+        new Project("FP01A06","Digital Logic Switch","pdp-digital-logic-switch-fp01a06",new int[]{27,28}),
+        new Project("FP02A01","Factorial Calculator","pdp-factorial-calculator-fp02a01",new int[]{29,30,31}),
+        new Project("FP02A02","List Cleaner and Comparator","pdp-list-cleaner-and-comparator-fp02a02",new int[]{32,33}),
+        new Project("FP02A03","Safe Data Filter","pdp-safe-data-filter-fp02a03",new int[]{34,35}),
+        new Project("FP02A04","List Analytics Engine","pdp-list-analytics-engine-fp02a04",new int[]{36,37,38,39,40,41}),
+        new Project("FP03A02","Search Tree Engine","pdp-search-tree-engine-fp03a02",new int[]{42,43,44,45,46}),
+        new Project("FP03A03","Number and Pair Generator","pdp-number-and-pair-generator-fp03a03",new int[]{47,48,49,50,51}),
+        new Project("FP03A04","List Query Toolkit","pdp-list-query-toolkit-fp03a04",new int[]{52,53,54,55,56}),
+        new Project("FP04A01","Countdown Game Solver","pdp-countdown-game-solver-fp04a01",new int[]{57,58,59,60,61}),
+        new Project("FP04A02","Sorting Simulator","pdp-sorting-simulator-fp04a02",new int[]{62,63,64}),
+        new Project("FP04A03","Custom Sorting Toolkit","pdp-custom-sorting-toolkit-fp04a03",new int[]{65,66,67}),
+        new Project("FP04A04","Tree-Based Sorting Engine","pdp-tree-based-sorting-engine-fp04a04",new int[]{68,69,70,71})
     };
     static final String[] TITLES = join(OLD_TITLES, new String[]{"Return the media title",
         "Detect long media",

@@ -621,9 +621,9 @@ public final class MainActivity extends Activity {
         mapParams.topMargin = dp(16);
         root.addView(map, mapParams);
         add(root, syncLabel, 8);
-        repositoryButton = button("Open repository", false, () -> open(
+        repositoryButton = button("Open project repository", false, () -> open(
             "https://github.com/" + Uri.encode(state.getString("login", ""))
-                + "/" + Uri.encode(state.getString("repo", ""))));
+                + "/" + Uri.encode(projectRepositoryName(selectedProject))));
         add(root, repositoryButton, 8);
         connectionButton = button("Retry sync", false, this::sync);
         add(root, connectionButton, 8);
@@ -1016,8 +1016,21 @@ public final class MainActivity extends Activity {
         add(root, feedback, 8);
     }
 
+    private String projectRepositoryName(int project) {
+        return project == 0 ? state.getString("repo", "") : Exercises.PROJECTS[project].repositoryName;
+    }
+
+    private String repositoryReadyKey(String name) {
+        return "pdp_repo_ready:" + name;
+    }
+
+    private String uploadedKey(String name, int feature) {
+        return "pdp_repo_uploaded:" + name + ":" + Exercises.FILES[feature];
+    }
+
     private boolean pending(int index) {
-        return !state.getString("pdp_solution" + index, "").equals(state.getString("pdp_uploaded" + index, ""));
+        String name = projectRepositoryName(Exercises.projectOf(index));
+        return !state.getString("pdp_solution" + index, "").equals(state.getString(uploadedKey(name, index), ""));
     }
 
     private boolean connected() {
@@ -1055,8 +1068,16 @@ public final class MainActivity extends Activity {
                 connectionButton.setEnabled(!syncing && (!signingIn || !currentCode.isEmpty()));
             } else connectionButton.setVisibility(retryAvailable ? View.VISIBLE : View.GONE);
         }
-        if (repositoryButton != null) repositoryButton.setVisibility(
-            state.getBoolean("repoReady", false) ? View.VISIBLE : View.GONE);
+        if (repositoryButton != null) {
+            String name = projectRepositoryName(selectedProject);
+            boolean ready = connected() && state.getBoolean(repositoryReadyKey(name), false);
+            repositoryButton.setVisibility(ready ? View.VISIBLE : View.GONE);
+            if (!ready && connected() && !syncing && syncError.isEmpty()) {
+                syncLabel.setText("Project repository not created yet. Sync to retry.");
+                syncLabel.setVisibility(View.VISIBLE);
+                if (connectionButton != null) connectionButton.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private void connect() {
@@ -1240,20 +1261,37 @@ public final class MainActivity extends Activity {
             Bitmap restoredPhoto = null;
             try {
                 String token = github.token();
-                restored = github.syncProgress(state.getString("login", ""), token);
-                if (github.syncPhoto(state.getString("login", ""), token, profilePhoto))
-                    restoredPhoto = profilePhoto.load();
+                String login = state.getString("login", "");
+                restored = github.syncProgress(login, token);
                 backedUp = true;
-                if (startedProjects() > 0) {
-                String repo = github.ensureRepo(state.getString("login", ""), state.getString("repo", ""), token);
-                state.edit().putBoolean("repoReady", true).apply();
-                for (int i = 0; i < Exercises.TITLES.length; i++) {
-                    String solution = state.getString("pdp_solution" + i, "");
-                    if (solution.isEmpty() || solution.equals(state.getString("pdp_uploaded" + i, ""))) continue;
-                    github.upload(repo, token, i, solution);
-                    state.edit().putString("pdp_uploaded" + i, solution).commit();
+                Exception firstProjectFailure = null;
+                // Create one private repository for each started project, even before its first feature.
+                // Keep old repositories untouched. Per-repository upload keys migrate already completed
+                // features from the former shared repository without treating them as uploaded here.
+                for (int p = 0; p < Exercises.PROJECTS.length; p++) {
+                    if (!projectHasStarted(p)) continue;
+                    String name = projectRepositoryName(p);
+                    try {
+                        state.edit().putBoolean(repositoryReadyKey(name), false).apply();
+                        String repo = github.ensureRepo(login, name, token, p);
+                        state.edit().putBoolean(repositoryReadyKey(name), true).apply();
+                        for (int i : Exercises.PROJECTS[p].features) {
+                            String solution = state.getString("pdp_solution" + i, "");
+                            String uploaded = uploadedKey(name, i);
+                            if (solution.isEmpty() || solution.equals(state.getString(uploaded, ""))) continue;
+                            github.upload(repo, token, i, solution);
+                            if (!state.edit().putString(uploaded, solution).commit())
+                                throw new IOException("Could not save project upload state.");
+                        }
+                    } catch (GitHub.HttpError error) {
+                        if (error.status == 401 || error.status == 403 || error.status == 429) throw error;
+                        if (firstProjectFailure == null) firstProjectFailure = error;
+                    } catch (Exception error) {
+                        if (firstProjectFailure == null) firstProjectFailure = error;
+                    }
                 }
-                }
+                if (github.syncPhoto(login, token, profilePhoto)) restoredPhoto = profilePhoto.load();
+                if (firstProjectFailure != null) throw firstProjectFailure;
             } catch (GitHub.HttpError error) {
                 if (error.status == 401) {
                     state.edit().remove("token").remove("iv").apply();
@@ -1293,7 +1331,7 @@ public final class MainActivity extends Activity {
                     Toast.makeText(this, "Study progress restored", Toast.LENGTH_SHORT).show();
                 }
                 renderSync();
-                if (message.isEmpty() && syncAgain) sync();
+                if (syncAgain) sync();
                 else if (retryLater && resumed) main.postDelayed(retry, 30000);
             });
         });

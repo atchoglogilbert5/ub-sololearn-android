@@ -121,8 +121,10 @@ final class GitHub {
         return generator.generateKey();
     }
 
-    String ensureRepo(String login, String name, String token) throws Exception {
-        return ensurePrivateRepo(login, name, token, MARKER);
+    String ensureRepo(String login, String name, String token, int project) throws Exception {
+        String marker = project == 0 ? MARKER
+            : "UB Sololearn practice solutions: " + Exercises.PROJECTS[project].id + ".";
+        return ensurePrivateRepo(login, name, token, marker);
     }
 
     private String ensurePrivateRepo(String login, String name, String token, String marker) throws Exception {
@@ -203,6 +205,16 @@ final class GitHub {
             if (merged && !local) { editor.putBoolean(key,true); restored=true; }
         }
         remote.put("startedProjects", projects);
+        // Keep the original Library Management repository, and restore its name on other devices.
+        if (started || projects.optBoolean(Exercises.PROJECTS[0].id)) {
+            String localRepo = settings.getString("repo", "");
+            String cloudRepo = remote.optString("libraryRepo", "");
+            if (cloudRepo.matches("[A-Za-z0-9._-]{1,100}") && !cloudRepo.equals(PROGRESS_REPO)) {
+                if (!cloudRepo.equals(localRepo)) { editor.putString("repo", cloudRepo); restored=true; }
+            } else if (localRepo.matches("[A-Za-z0-9._-]{1,100}") && !localRepo.equals(PROGRESS_REPO)) {
+                remote.put("libraryRepo", localRepo);
+            }
+        }
         if (restored && !editor.commit()) throw new IOException("Could not save restored study progress.");
         remote.put("libraryStarted", started);
         if (sha == null || !before.equals(remote.toString())) {
