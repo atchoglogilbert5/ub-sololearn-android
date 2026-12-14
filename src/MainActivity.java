@@ -207,14 +207,23 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             String destination = TABS[i];
             boolean active = destination.equals(tab);
-            int color = active ? blue : muted;
+            int color = active ? 0xff77c9ff : 0xff90a5c1;
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
             View icon = destination.equals("Profile") && avatarBitmap != null
-                ? avatar(28, active ? blue : routeColor) : new NavigationIcon(this, i, color);
+                ? avatar(28, active ? color : routeColor) : new NavigationIcon(this, i, color);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            FrameLayout iconPlate = new FrameLayout(this);
+            if (active) {
+                GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {0xff18314d, 0xff0a1422});
+                plate.setCornerRadius(dp(12));
+                plate.setStroke(dp(1), 0xff365e87);
+                iconPlate.setBackground(plate);
+            }
+            iconPlate.addView(icon, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
+            item.addView(iconPlate, new LinearLayout.LayoutParams(dp(49), dp(41)));
             item.setContentDescription(destination);
             item.setSelected(active);
             item.setFocusable(true);
@@ -368,19 +377,46 @@ public final class MainActivity extends Activity {
         learnPage = PROJECTS;
         exercise = -1;
         screen(this::showModules);
-        add(root, text("PdP projects", 29, foreground, true), 0);
-        add(root, text("Library Management", 20, foreground, true), 20);
-        add(root, text("Build a typed media catalogue in Haskell · 2 features", 15, muted, false), 6);
-        add(root, button(projectStarted() ? "Open feature map →" : "Start project →", true, () -> {
+        int completed = 0;
+        int total = Exercises.TITLES.length;
+        for (int i = 0; i < total; i++) if (complete(i)) completed++;
+        String status = completed + " of " + total + " features completed";
+        LinearLayout project = column();
+        project.setPadding(dp(18), dp(15), dp(18), dp(15));
+        GradientDrawable tile = surface(panel, 16);
+        tile.setStroke(dp(1), routeColor);
+        project.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), tile, null));
+        project.setContentDescription("Library Management, " + status + ", "
+            + (projectStarted() ? "Open feature map" : "Start project"));
+        project.setFocusable(true);
+        project.setOnClickListener(view -> {
             if (!projectStarted() && !state.edit().putBoolean("library_started", true).commit()) {
-                syncLabel.setText("Could not save your project. Try again.");
+                Toast.makeText(this, "Could not save your project. Try again.", Toast.LENGTH_SHORT).show();
                 return;
             }
             showMap();
             sync();
-        }), 12);
-        add(root, syncLabel, 10);
+        });
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.addView(text("Library Management", 22, foreground, true),
+            new LinearLayout.LayoutParams(0, -2, 1));
+        titleRow.addView(text("›", 28, blue, false));
+        add(project, titleRow, 0);
+        add(project, text(status, 14, muted, false), 3);
+        add(project, progressBar(completed, total), 8);
+        add(root, project, 0);
         renderSync();
+    }
+
+    private ProgressBar progressBar(int completed, int total) {
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(total);
+        progress.setProgress(completed);
+        progress.setProgressTintList(ColorStateList.valueOf(completed == total ? green : blue));
+        progress.setProgressBackgroundTintList(ColorStateList.valueOf(routeColor));
+        progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return progress;
     }
 
     private void showMap() {
@@ -399,12 +435,7 @@ public final class MainActivity extends Activity {
             completed[index] = complete(index);
             if (completed[index]) count++;
         }
-        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(completed.length);
-        progress.setProgress(count);
-        progress.setProgressTintList(ColorStateList.valueOf(count == completed.length ? green : blue));
-        progress.setProgressBackgroundTintList(ColorStateList.valueOf(routeColor));
-        progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ProgressBar progress = progressBar(count, completed.length);
         add(root, progress, 10);
         LinearLayout progressDetails = new LinearLayout(this);
         TextView status = text(count + "/" + completed.length + " features complete", 12, muted, false);
@@ -552,8 +583,11 @@ public final class MainActivity extends Activity {
         exercise = index;
         screen(this::showMap);
         add(root, text(Exercises.TITLES[index], 29, foreground, true), 0);
-        add(root, text("Steps", 17, muted, true), 16);
         Exercises.Step[] steps = Exercises.STEPS[index];
+        int completed = 0;
+        for (int i = 0; i < steps.length; i++) if (stepComplete(index, i)) completed++;
+        add(root, text(completed + " of " + steps.length + " steps completed", 15, muted, false), 12);
+        add(root, progressBar(completed, steps.length), 8);
         for (int i = 0; i < steps.length; i++) {
             final int selected = i;
             boolean finished = stepComplete(index, i);
@@ -593,7 +627,8 @@ public final class MainActivity extends Activity {
             }
         });
         String[] titles = {"Theory", "Quiz", "Practice"};
-        add(root, text(titles[stage], 13, blue, true), 0);
+        add(root, text(titles[stage] + " · Step " + (stepIndex + 1) + " of " + Exercises.STEPS[index].length,
+            13, blue, true), 0);
         add(root, text(step.title, 28, foreground, true), 6);
         if (stage == 0) showTheory(step);
         else if (stage == 1) showQuiz(step);
@@ -604,6 +639,7 @@ public final class MainActivity extends Activity {
     private void showTheory(Exercises.Step step) {
         add(root, text(step.theory, 17, foreground, false), 12);
         add(root, code(step.example), 10);
+        add(root, text(step.explanation, 16, muted, false), 10);
         add(root, button("Take quiz", true, () -> {
             stage = 1;
             renderStep();
@@ -693,7 +729,6 @@ public final class MainActivity extends Activity {
             profileConnection.setVisibility(connected() ? View.VISIBLE : View.GONE);
             profileUsername.setText("@" + githubAccount);
             profileUsername.setVisibility(connected() ? View.VISIBLE : View.GONE);
-            syncLabel.setVisibility(connected() ? View.GONE : View.VISIBLE);
         }
         int pendingCount = 0;
         for (int i = 0; i < Exercises.TITLES.length; i++) if (pending(i)) pendingCount++;
@@ -706,7 +741,8 @@ public final class MainActivity extends Activity {
             : pendingCount + " saved for upload. Connect GitHub in Profile.");
         else if (!projectStarted()) syncLabel.setText("Start Library Management in Learn to create its repo.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
-        else syncLabel.setText("Connected as " + state.getString("login", "") + " · Up to date");
+        else syncLabel.setText("");
+        syncLabel.setVisibility((inProfile && connected()) || syncLabel.length() == 0 ? View.GONE : View.VISIBLE);
         if (connectionButton != null) {
             boolean retryAvailable = connected() && !syncing && !syncError.isEmpty();
             if (inProfile) {
