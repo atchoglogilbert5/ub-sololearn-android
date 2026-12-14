@@ -28,10 +28,10 @@ final class PracticeMap extends FrameLayout {
             IntConsumer onSelect) {
         super(context);
         boolean finished = completed[0] && completed[1];
-        shoulder = roadPaint(29, finished ? 0xff122415 : 0xff101f36);
-        edge = roadPaint(22, finished ? 0xff3d7333 : 0xff315987);
-        asphalt = roadPaint(18, finished ? 0xff162f20 : 0xff14253e);
-        lane = roadPaint(3, finished ? green : 0xff81bcff);
+        shoulder = roadPaint(29, darkMode ? (finished ? 0xff122415 : 0xff101f36) : 0x00000000);
+        edge = roadPaint(22, darkMode ? (finished ? 0xff3d7333 : 0xff315987) : (finished ? 0xff8bc879 : 0xffafc9e6));
+        asphalt = roadPaint(18, darkMode ? (finished ? 0xff162f20 : 0xff14253e) : background);
+        lane = roadPaint(3, finished ? green : (darkMode ? 0xff81bcff : 0xff4b82b7));
         lane.setPathEffect(new DashPathEffect(new float[] {dp(9), dp(10)}, 0));
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);
