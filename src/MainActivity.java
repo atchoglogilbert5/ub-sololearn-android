@@ -393,10 +393,12 @@ public final class MainActivity extends Activity {
         pdp.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 16), null));
         LinearLayout pdpRow = new LinearLayout(this);
         pdpRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView pdpTitle = text("Prinzipien der Programmierung", 17, foreground, true);
+        int pdpDone = pdpCompletedProjects();
+        int pdpStatus = moduleStatusColor(pdpDone, 1);
+        TextView pdpTitle = text("Prinzipien der Programmierung", 17, pdpStatus, true);
         pdpRow.addView(pdpTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        pdpRow.addView(text(pdpCompletedProjects() + "/1", 16, pdpCompletedProjects() == 1 ? green : muted, true));
-        pdpRow.addView(text("  ›", 24, blue, false));
+        pdpRow.addView(text(pdpDone + "/1", 16, pdpStatus, true));
+        pdpRow.addView(text("  ›", 24, pdpStatus, false));
         add(pdp, pdpRow, 0);
         add(pdp, text("Projects completed", 12, muted, false), 4);
         pdp.setContentDescription("Prinzipien der Programmierung, " + pdpCompletedProjects() + " of 1 projects completed");
@@ -419,18 +421,27 @@ public final class MainActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(12), 0, dp(12));
             row.setMinimumHeight(dp(52));
-            TextView title = text(OTHER_MODULES[i], 16, foreground, true);
+            int moduleDone = 0;
+            int moduleTotal = 0; // No projects implemented in these modules yet.
+            int statusColor = moduleStatusColor(moduleDone, moduleTotal);
+            TextView title = text(OTHER_MODULES[i], 16, statusColor, true);
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
             titleParams.rightMargin = dp(8);
             row.addView(title, titleParams);
-            TextView count = text("0/0", 16, muted, true);
-            count.setContentDescription("0 of 0 projects currently available in the app");
+            TextView count = text(moduleDone + "/" + moduleTotal, 16, statusColor, true);
+            count.setContentDescription(moduleDone + " of " + moduleTotal + " projects currently available in the app");
             row.addView(count);
+            if (moduleTotal == 0) row.setAlpha(0.65f);
             add(catalog, row, 0);
         }
         add(root, catalog, 10);
         add(root, text("Counts reflect projects available in SoloLearn.", 12, muted, false), 8);
         renderSync();
+    }
+
+    private int moduleStatusColor(int completed, int total) {
+        if (total <= 0) return muted;
+        return completed >= total ? green : errorColor;
     }
 
     private int pdpCompletedProjects() {
