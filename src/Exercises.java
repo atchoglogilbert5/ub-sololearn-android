@@ -8,17 +8,13 @@ final class Exercises {
         "Define Medium with Buch (ID, title, author) and Film (ID, title, minutes)."
     };
     static final String[] PREFIXES = {"", "data Medium ="};
-    static final String[][][] THEORY = {
-        {
-            {"Type alias", "A type alias is another name for an existing type.", "type UserId = Int"},
-            {"Whole numbers", "Int stores whole numbers. An alias keeps the original type.", "type BookId = Int"}
-        },
-        {
-            {"New type", "data creates a new type.", "data Item = Pen"},
-            {"Alternatives", "Separate constructors using |.", "data Item = Pen | Note"},
-            {"Fields", "Fields follow their constructor. Int means integer. String means text.", "data Item = Pen Int | Note String"},
-            {"Display", "deriving (Show) enables text display. BookId is an alias for Int.", "data Item = Pen Int | Note String\n  deriving (Show)"}
-        }
+    static final String[] THEORY = {
+        "Use type to give an existing type another name. A BookId is still an Int.",
+        "Use data to define a type. A | separates its constructors, and each constructor lists its fields. deriving (Show) lets Haskell display the value."
+    };
+    static final String[] EXAMPLES = {
+        "type BookId = Int",
+        "data Item = Pen Int | Note String\n  deriving (Show)"
     };
     static final String[] QUESTIONS = {
         "Which definition makes ProductId an alias for Int?",

@@ -74,7 +74,6 @@ public final class MainActivity extends Activity {
     private String tab = "Home";
     private int learnPage = MODULES;
     private int stage;
-    private int concept;
     private final List<Integer> blockOrder = new ArrayList<>();
     private final List<Integer> placed = new ArrayList<>();
     private int exercise = -1;
@@ -543,7 +542,6 @@ public final class MainActivity extends Activity {
     private void showExercise(int index) {
         exercise = index;
         stage = complete(index) ? 2 : 0;
-        concept = 0;
         placed.clear();
         blockOrder.clear();
         for (int i = 0; i < Exercises.BLOCKS[index].length; i++) blockOrder.add(i);
@@ -578,21 +576,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showTheory(int index) {
-        String[][] cards = Exercises.THEORY[index];
-        String[] card = cards[concept];
-        add(root, text("Concept " + (concept + 1) + " of " + cards.length, 13, blue, true), 16);
-        add(root, text(card[0], 20, foreground, true), 10);
-        add(root, text(card[1], 16, muted, false), 6);
-        add(root, code(card[2]), 10);
-        add(root, button(concept + 1 == cards.length ? "Take theory quiz →" : "Next concept →", true, () -> {
-            if (concept + 1 == cards.length) stage = 1;
-            else concept++;
+        add(root, text(Exercises.THEORY[index], 16, foreground, false), 16);
+        add(root, code(Exercises.EXAMPLES[index]), 10);
+        add(root, button("Take theory quiz →", true, () -> {
+            stage = 1;
             renderExercise();
         }), 14);
-        if (concept > 0) add(root, button("← Previous concept", false, () -> {
-            concept--;
-            renderExercise();
-        }), 8);
     }
 
     private void showQuiz(int index) {
