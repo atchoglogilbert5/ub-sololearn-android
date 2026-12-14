@@ -77,6 +77,8 @@ public final class MainActivity extends Activity {
     private ProfilePhoto profilePhoto;
     private Bitmap avatarBitmap;
     private LinearLayout root;
+    private ScrollView contentScroll;
+    private LinearLayout screenShell;
     private TextView syncLabel;
     private LinearLayout learnLoginWarning;
     private TextView learnLoginTitle;
@@ -208,6 +210,7 @@ public final class MainActivity extends Activity {
     private void screen(Runnable navigateBack) {
         backAction = navigateBack;
         ScrollView scroll = new ScrollView(this);
+        contentScroll=scroll;
         scroll.setBackgroundColor(background);
         scroll.setFillViewport(true);
         root = column();
@@ -215,6 +218,7 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(20), dp(25), dp(20), dp(32));
         scroll.addView(root);
         LinearLayout shell = column();
+        screenShell=shell;
         shell.setBackgroundColor(background);
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -563,6 +567,16 @@ public final class MainActivity extends Activity {
         sync();
     }
 
+    private void scrollToBlank(TextView editor,int offset) {
+        final ScrollView scroll=contentScroll;
+        editor.post(() -> {
+            if (editor.getLayout()==null) return;
+            int line=editor.getLayout().getLineForOffset(offset);
+            scroll.smoothScrollTo(0,Math.max(0,editor.getTop()+editor.getTotalPaddingTop()
+                +editor.getLayout().getLineTop(line)-dp(72)));
+        });
+    }
+
     private void showBigProject(int p) {
         if (!bigUnlocked(p)) { showProjects(); return; }
         selectedBigProject=p;
@@ -572,57 +586,106 @@ public final class MainActivity extends Activity {
         screen(this::showProjects);
         BigProjects.Project data=BigProjects.PROJECTS[p];
         int done=bigCount(data), total=data.blocks.length;
-        add(root,text(data.title,29,foreground,true),0);
-        add(root,text(data.module,13,muted,false),5);
-        add(root,text(data.lines(done)+"/"+data.lines(total)+" lines built · "+done+"/"+total+" steps",14,muted,false),8);
-        add(root,progressBar(done,total),6);
-        if (done == total) {
-            add(root,text("✓ Project complete",22,green,true),18);
+        add(root,text(data.title,23,foreground,true),0);
+        add(root,text(done+"/"+total+" blanks · "+data.lines(done)+"/"+data.lines(total)+" lines",13,muted,false),6);
+        add(root,progressBar(done,total),5);
+        if (done==total) {
+            add(root,text("✓ Project complete",17,green,true),10);
             addNextPathButton(-p-1);
-            add(root,button("View program",false,() -> showBigSource(p)),12);
-        } else {
-            BigProjects.Block block=data.blocks[done];
-            add(root,text("Build step "+(done+1),14,blue,true),16);
-            add(root,text(block.prompt,18,foreground,true),8);
-            TextView target=code(block.blank());
-            GradientDrawable drop=surface(panel,12);
-            drop.setStroke(dp(2),blue);
-            target.setBackground(drop);
-            target.setContentDescription("Code drop target");
-            add(root,target,12);
-            add(root,text("Drag a code choice into the blank, or tap it.",13,muted,false),8);
-            TextView feedback=text("",14,errorColor,false);
+        }
+        bigRepositoryButton=button("Open project repository",false,() -> open("https://github.com/"+Uri.encode(state.getString("login",""))+"/"+Uri.encode(data.repoName())));
+        add(root,bigRepositoryButton,8);
+        add(root,syncLabel,6);
+        connectionButton=button("Retry sync",false,this::sync);
+        add(root,connectionButton,6);
+        add(root,text(data.filename,12,muted,true),12);
+
+        // A single continuous source file. Future blanks stay visible but locked.
+        android.text.SpannableStringBuilder document=new android.text.SpannableStringBuilder();
+        int activeStart=-1, activeEnd=-1;
+        for (int i=0;i<total;i++) {
+            BigProjects.Block block=data.blocks[i];
+            int marker=block.template.indexOf("{{}}");
+            document.append(block.template.substring(0,marker));
+            int from=document.length();
+            document.append(i<done?block.right:"____");
+            int to=document.length();
+            if (i<done) {
+                document.setSpan(new android.text.style.ForegroundColorSpan(green),from,to,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else {
+                document.setSpan(new android.text.style.ForegroundColorSpan(i==done?buttonInk:muted),from,to,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (i==done) {
+                    activeStart=from; activeEnd=to;
+                    document.setSpan(new android.text.style.BackgroundColorSpan(blue),from,to,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    document.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),from,to,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            document.append(block.template.substring(marker+4)).append("\n");
+        }
+        TextView editor=code("");
+        editor.setTextSize(13);
+        editor.setPadding(dp(9),dp(12),dp(9),dp(12));
+        editor.setText(document,TextView.BufferType.SPANNABLE);
+        editor.setTextIsSelectable(false);
+        add(root,editor,4);
+        if (done<total) {
+            final int blankStart=activeStart,blankEnd=activeEnd;
+            final BigProjects.Block block=data.blocks[done];
+            LinearLayout dock=column();
+            dock.setPadding(dp(12),dp(8),dp(12),dp(8));
+            GradientDrawable dockBackground=surface(panel,0);
+            dockBackground.setStroke(dp(1),routeColor);
+            dock.setBackground(dockBackground);
+            // Put choices below the scroll area so they remain visible while dragging.
+            screenShell.addView(dock,screenShell.indexOfChild(contentScroll)+1,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout heading=new LinearLayout(this);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            heading.addView(text("Blank "+(done+1)+"/"+total,13,blue,true),new LinearLayout.LayoutParams(0,-2,1));
+            TextView jump=text("Find blank ↑",12,blue,true);
+            jump.setPadding(dp(8),dp(5),dp(4),dp(5));
+            jump.setOnClickListener(v -> scrollToBlank(editor,blankStart));
+            heading.addView(jump);
+            add(dock,heading,0);
+            add(dock,text(block.prompt,13,foreground,false),3);
+            TextView feedback=text("Drag to the blue blank, or tap a choice.",11,muted,false);
             final boolean[] accepted={false};
             java.util.function.Consumer<String> choose=value -> {
-                if (accepted[0]) return;
+                if (accepted[0] || bigCount(data)!=done) return;
                 if (!block.right.equals(value)) {
-                    feedback.setText("Not quite. Try the other code choice.");
+                    feedback.setTextColor(errorColor);
+                    feedback.setText("Try again.");
                     return;
                 }
                 if (!state.edit().putInt(data.countKey(),done+1).putBoolean(data.startKey(),true).commit()) {
+                    feedback.setTextColor(errorColor);
                     feedback.setText("Could not save. Try again.");
                     return;
                 }
                 accepted[0]=true;
-                target.setText(block.filled());
-                feedback.setTextColor(green);
-                feedback.setText("✓ Correct. Code saved for GitHub.");
-                add(root,button(done+1==total?"Finish project →":"Next step →",true,() -> showBigProject(p)),12);
+                // The next blank becomes active in the same full-file editor.
+                showBigProject(p);
+                Toast.makeText(this,"Correct — saved for GitHub",Toast.LENGTH_SHORT).show();
                 sync();
             };
-            target.setOnDragListener((v,event) -> {
+            editor.setOnDragListener((v,event) -> {
                 switch (event.getAction()) {
                     case android.view.DragEvent.ACTION_DRAG_STARTED:
                         return event.getClipDescription()!=null && event.getClipDescription().hasMimeType("text/plain");
-                    case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                        v.setAlpha(.75f); return true;
-                    case android.view.DragEvent.ACTION_DRAG_EXITED:
-                    case android.view.DragEvent.ACTION_DRAG_ENDED:
-                        v.setAlpha(1f); return true;
                     case android.view.DragEvent.ACTION_DROP:
-                        v.setAlpha(1f);
-                        if (event.getClipData()!=null && event.getClipData().getItemCount()>0)
-                            choose.accept(event.getClipData().getItemAt(0).getText().toString());
+                        android.text.Layout layout=editor.getLayout();
+                        if (layout==null) return false;
+                        int y=(int)event.getY()-editor.getTotalPaddingTop();
+                        int line=layout.getLineForVertical(y);
+                        int first=layout.getLineForOffset(blankStart),last=layout.getLineForOffset(blankEnd);
+                        if (line<first || line>last) {
+                            feedback.setText("Drop on the blue blank.");
+                            scrollToBlank(editor,blankStart);
+                            return true;
+                        }
+                        if (event.getClipData()!=null && event.getClipData().getItemCount()>0) {
+                            CharSequence value=event.getClipData().getItemAt(0).getText();
+                            if (value!=null) choose.accept(value.toString());
+                        }
                         return true;
                     default: return true;
                 }
@@ -630,32 +693,22 @@ public final class MainActivity extends Activity {
             String[] options=done%2==0?new String[]{block.right,block.wrong}:new String[]{block.wrong,block.right};
             for (String option:options) {
                 TextView choice=code(option);
-                choice.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),surface(panel,12),null));
+                choice.setTextSize(13);
+                choice.setPadding(dp(10),dp(8),dp(10),dp(8));
+                GradientDrawable optionFrame=surface(background,8);
+                optionFrame.setStroke(dp(1),routeColor);
+                choice.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec),optionFrame,null));
                 choice.setFocusable(true);
                 choice.setOnClickListener(v -> choose.accept(option));
                 choice.setOnLongClickListener(v -> {
                     if (accepted[0]) return false;
                     return v.startDragAndDrop(ClipData.newPlainText("Code choice",option),new View.DragShadowBuilder(v),null,0);
                 });
-                add(root,choice,8);
+                add(dock,choice,5);
             }
-            add(root,feedback,8);
-            add(root,button("View code so far",false,() -> showBigSource(p)),14);
+            add(dock,feedback,4);
+            scrollToBlank(editor,blankStart);
         }
-        bigRepositoryButton=button("Open project repository",false,() -> open("https://github.com/"+Uri.encode(state.getString("login",""))+"/"+Uri.encode(data.repoName())));
-        add(root,bigRepositoryButton,8);
-        add(root,syncLabel,8);
-        connectionButton=button("Retry sync",false,this::sync);
-        add(root,connectionButton,8);
-        renderSync();
-    }
-
-    private void showBigSource(int p) {
-        BigProjects.Project data=BigProjects.PROJECTS[p];
-        screen(() -> showBigProject(p));
-        add(root,text(data.filename,24,foreground,true),0);
-        add(root,code(bigCount(data)==0?"No code added yet.":data.source(bigCount(data))),12);
-        add(root,button("Continue building",true,() -> showBigProject(p)),12);
         renderSync();
     }
 
