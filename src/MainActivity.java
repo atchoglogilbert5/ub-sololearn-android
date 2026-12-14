@@ -196,6 +196,13 @@ public final class MainActivity extends Activity {
             back.setOnClickListener(view -> navigateBack.run());
             header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
         }
+        TextView appTitle = text("SoloLearn", 21, foreground, true);
+        appTitle.setGravity(Gravity.CENTER);
+        appTitle.setSingleLine(true);
+        header.addView(appTitle, new LinearLayout.LayoutParams(0, dp(44), 1));
+        View headerBalance = new View(this);
+        headerBalance.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(headerBalance, new LinearLayout.LayoutParams(dp(44), dp(44)));
         add(shell, header, 0);
         View divider = new View(this);
         divider.setBackgroundColor(routeColor);
