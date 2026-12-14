@@ -218,6 +218,133 @@ final class TheoryCode {
             definition,"Main.hs",main.toString().trim(),String.join("\n",results),notice);
     }
 
+    static String definitionSyntax(Files files, String notes) {
+        String code=files.definition;
+        String extra="";
+        for(String line:code.split("\n")) {
+            if(line.startsWith("module "))
+                extra+=line+" — Declares the named module; where introduces its definitions.\n";
+            else if(line.startsWith("import "))
+                extra+=line+" — Makes the specified module's exported names available.\n";
+        }
+        if(code.contains("import Prelude hiding (filter)"))
+            extra+="hiding (filter) — Excludes Prelude's filter so this lesson can define its own.\n";
+        if(code.contains("=>")&&!notes.contains("=>"))
+            extra+="=> — Introduces a type-class constraint, such as Eq for equality or Ord for ordering.\n";
+        if(code.contains("::")&&!notes.contains("::"))
+            extra+=":: — Declares the type of the function or value.\n";
+        if(code.contains("->")&&code.contains("::")&&!notes.contains("type arrow")&&!notes.contains("argument/result types"))
+            extra+="Type signature -> — Separates the input type from the remaining function or result type.\n";
+        return extra+notes;
+    }
+
+    static String definitionVariables(Files files, String notes) {
+        String code=files.definition;
+        String extra="";
+        if(code.contains("data Medium =")&&!notes.contains("BookId, Int, String"))
+            extra+="BookId — Integer alias for a book identifier.\nBuch, Film — Constructors with ID, title and author/duration fields.\n";
+        if(code.contains("data Baum a =")&&!notes.contains("a — Type variable"))
+            extra+="a — Type variable for the stored tree values.\n";
+        if(code.contains("fWithX ::"))
+            extra+="fWithX — Function returning a function with x supplied by its outer argument.\n";
+        if(code.contains("addThree ::")) extra+="addThree — Name of the function.\n";
+        if(code.contains("square ::")) extra+="square — Name of the function.\n";
+        if(code.contains("nested ::")) extra+="nested — Name of the outer function.\n";
+        if(code.contains("rightFold ::")) extra+="rightFold, leftFold — Functions that combine the input list by subtraction.\n";
+        if(code.contains("squares ::")) extra+="squares — Named list value.\n";
+        if(code.contains("products ::")) extra+="products — Named list value.\n";
+        if(code.contains("multiples ::")) extra+="multiples — Named list value.\n";
+        if(code.contains("pairs ::")) extra+="pairs — Named list of tuples.\n";
+        if(code.contains("filter p (x:xs)")&&!notes.contains("p —"))
+            extra+="p — Predicate function.\nx — Current element.\nxs — Remaining elements.\n";
+        if(code.contains("::")&&!notes.contains("a — Type variable")&&!notes.contains("a, b —")&&!notes.contains("a — Value")&&
+            (code.contains("Eq a =>")||code.contains("Ord a =>")||code.contains("[a]")||code.contains("Baum a")||code.contains("BaumExt a")))
+            extra+="Type variable a — The common element type, distinct from any value parameter of the same name.\n";
+        return notes+(extra.isEmpty()?"":"\n"+extra.trim());
+    }
+
+    static String[] usageBreakdown(Exercises.Step step, Files files) {
+        if (!"Main.hs".equals(files.usageName)) return new String[]{"",""};
+        String specificSyntax="", specificValues="";
+        switch(step.title) {
+            case "Type alias": specificSyntax="42 :: BookId — Annotates the integer with the alias type."; specificValues="42 — Example BookId value."; break;
+            case "Declare a type": specificSyntax="Film 7 \"Arrival\" 116 — Calls the constructor with its three fields."; specificValues="7 — Film ID.\n\"Arrival\" — Title.\n116 — Duration in minutes."; break;
+            case "Add an alternative": specificSyntax="Buch 1 \"Dune\" \"Herbert\" — Constructs a book, not a film."; specificValues="1 — Book ID.\n\"Dune\" — Title.\n\"Herbert\" — Author."; break;
+            case "Add fields": specificSyntax="Film 7 \"Arrival\" 116 — Supplies fields in constructor order."; specificValues="7 — Film ID.\n\"Arrival\" — Title.\n116 — Duration in minutes."; break;
+            case "Show a value": specificSyntax="show (Film 7 \"Arrival\" 116) — Converts the constructed film to a String; print displays that string with quotes."; specificValues="7 — Film ID.\n\"Arrival\" — Title.\n116 — Duration in minutes."; break;
+            case "Return the media title": specificSyntax="titel (Film 7 \"Arrival\" 116) — Passes a complete film value to titel."; specificValues="7 — ID.\n\"Arrival\" — Title that is returned.\n116 — Duration."; break;
+            case "Detect long media": specificSyntax="istLang (Film ...) — Tests each film against the duration rule."; specificValues="7, 8 — Film IDs.\n\"Arrival\", \"Dune\" — Titles.\n116, 155 — Durations; only 155 exceeds 120."; break;
+            case "Filter long media recursively": specificSyntax="[Film ..., Film ...] — A list containing two film values.\nfilterLang — Receives the entire list."; specificValues="116, 155 — Durations of the two films.\nThe second film passes the length test."; break;
+            case "Single parameter": specificSyntax="f 4 — Applies f to a single integer."; specificValues="4 — Argument for x."; break;
+            case "Free variable": specificSyntax="fWithX 3 4 — Applies the outer function to 3, then the returned function to 4."; specificValues="3 — Value for x from the surrounding scope.\n4 — Value for y."; break;
+            case "Two parameters": specificSyntax="f 2 5 — Applies f to two arguments in order."; specificValues="2 — x.\n5 — y."; break;
+            case "Three parameters": specificSyntax="f 2 3 4 — Applies f to three arguments in order."; specificValues="2 — x.\n3 — y.\n4 — z."; break;
+            case "Add three": specificSyntax="addThree 5 — Calls the named lambda with one value."; specificValues="5 — Argument for x."; break;
+            case "Square three": specificSyntax="square 3 — Calls the named squaring function."; specificValues="3 — Argument for x."; break;
+            case "Nested lambda": specificSyntax="nested 5 — Supplies the outer argument; the inner call is in the definition."; specificValues="5 — Argument for y. The definition supplies 3 for x."; break;
+            case "addOne": specificSyntax="addOne 6 — Applies addOne to an integer."; specificValues="6 — Argument for x."; break;
+            case "sumList signature": specificSyntax="sumList [4,2] — Passes a list of integers; requires an implementation."; specificValues="[4,2] — Input list."; break;
+            case "firstElement": specificSyntax="firstElement [\"A\",\"B\"] — Passes a nonempty list of strings."; specificValues="\"A\" — First item, bound to x inside the function.\n\"B\" — Remaining item."; break;
+            case "doubleAll signature": specificSyntax="doubleAll [2,3] — Passes a numeric list; requires an implementation."; specificValues="[2,3] — Input list; expected doubled values are 4 and 6."; break;
+            case "makePair": specificSyntax="makePair 5 \"Hi\" — Applies a two-argument function to values of different types."; specificValues="5 — x, an integer.\n\"Hi\" — y, a String."; break;
+            case "if-then-else": specificSyntax="classifyPoint (5,0) — Passes one tuple argument."; specificValues="5 — x coordinate.\n0 — y coordinate."; break;
+            case "Pattern matching": specificSyntax="classifyPoint (0,7) — Passes one tuple argument."; specificValues="0 — x coordinate.\n7 — y coordinate."; break;
+            case "Guards": specificSyntax="classifyPoint (3,4) — Passes one tuple to the guarded function."; specificValues="3 — x coordinate.\n4 — y coordinate."; break;
+            case "Pattern-only implementation": specificSyntax="xor True False — Applies xor to two Boolean values.\nxor True True — Tests equal inputs."; specificValues="True, False — Concrete Boolean arguments, not variable names."; break;
+            case "removeElem": specificSyntax="removeElem 4 [4,2,4,8] — Passes the removal target and then the list."; specificValues="4 — a, value to remove.\n[4,2,4,8] — Input list; x and xs are bound inside the definition."; break;
+            case "countEqual": specificSyntax="countEqual [1,8,3] [1,2] — Passes two lists as separate arguments."; specificValues="[1,8,3] — First input list.\n[1,2] — Second input list."; break;
+            case "Add the missing base case": specificSyntax="filter even — Passes the predicate even as the first argument.\n[] — Tests the empty-list case."; specificValues="even — Function returning True for even integers.\n[1,2,3,4], [] — Input lists."; break;
+            case "Recursive summe": specificSyntax="summe [4,2] — Applies the recursive function to a list."; specificValues="[4,2] — Input list of Int values."; break;
+            case "Recursive allPositive": specificSyntax="allPositive [2,5] — Tests an all-positive list.\n-1 — Negative integer literal within a list."; specificValues="[2,5] — List that passes.\n[2,-1] — List that fails."; break;
+            case "Fold summe": specificSyntax="summe [4,2] — Supplies the list to the partially applied fold."; specificValues="[4,2] — Input list; 0 is the starting value in the definition."; break;
+            case "Fold allPositive": specificSyntax="allPositive [2,7] — Supplies the list to the partially applied fold.\nallPositive [2,-7] — Tests a negative element."; specificValues="[2,7] — Input list that passes.\n[2,-7] — Input list that fails. x and acc are local to the definition."; break;
+            case "Right and left fold": specificSyntax="rightFold [2,4] / leftFold [2,4] — Call the two differently associated subtraction folds."; specificValues="[2,4] — Same input list for both functions."; break;
+            case "ffilter": specificSyntax="(>5) — Operator section: a function testing whether its argument is greater than 5.\nffilter (>5) [2,8,6] — Passes the predicate first and list second."; specificValues="(>5) — Argument for p.\n[2,8,6] — Input list. x and acc belong to the definition, not Main.hs.\n5 — Comparison threshold."; break;
+            case "Construct the given tree": specificSyntax="baum — Refers to the tree value without supplying arguments."; specificValues="baum — Imported tree value."; break;
+            case "listeInOrder": specificSyntax="Knoten ... — Constructs a tree using left subtree, value and right subtree.\nlisteInOrder — Traverses the constructed tree."; specificValues="2, 5, 8 — Left node, root, right node values.\nLeer — Empty branches."; break;
+            case "Strict ordering": specificSyntax="istSortiert [1,3,8] — Checks strict increase.\nistSortiert [1,3,3] — Tests a repeated value."; specificValues="[1,3,8] — Strictly increasing input.\n[1,3,3] — Failing input."; break;
+            case "Composition": specificSyntax="istBST (Knoten ...) — Applies the composed predicate to a tree."; specificValues="2, 5, 8 — Tree values; left, root, right.\nLeer — Empty branches."; break;
+            case "Squares": specificSyntax="squares — Evaluates the defined list value."; specificValues="squares — Imported list, no arguments."; break;
+            case "Products": specificSyntax="products — Evaluates the generated product list."; specificValues="products — Imported list, no arguments."; break;
+            case "Swap generators": specificSyntax="products — Evaluates the product list with the reversed generator order."; specificValues="products — Imported list, no arguments."; break;
+            case "Multiples of three": specificSyntax="multiples — Evaluates the defined list."; specificValues="multiples — Imported list of multiples."; break;
+            case "Triangular pairs": specificSyntax="pairs — Evaluates the defined list of tuples."; specificValues="pairs — Imported list of integer pairs."; break;
+            case "doubleAll": specificSyntax="doubleAll [4,8] — Applies the list transformation."; specificValues="[4,8] — Argument for xs."; break;
+            case "oddSquares": specificSyntax="oddSquares — Evaluates the defined list."; specificValues="oddSquares — Imported list of squares, no arguments."; break;
+            case "multiplesOfThree": specificSyntax="multiplesOfThree 12 — Finds divisors that satisfy the extra test."; specificValues="12 — Argument for n."; break;
+            case "pairsIncreasing": specificSyntax="pairsIncreasing 3 — Generates ordered pairs up to the bound."; specificValues="3 — Argument for n."; break;
+            case "position": specificSyntax="'a' — Character literal, unlike a double-quoted string.\nposition 'a' \"aba\" — Searches the list of characters."; specificValues="'a' — Argument for a.\n\"aba\" — Argument for xs."; break;
+            case "Use every input exactly once": specificSyntax="solutionsAll [2,3] 5 — Calls the extended lecture solver with a list and target."; specificValues="[2,3] — Argument for ns.\n5 — Argument for target."; break;
+            case "Add Pow constructor and Show": specificSyntax="show Pow — Applies the Show method to the power-operation constructor."; specificValues="Pow — Constructor value, not a variable."; break;
+            case "Power validity": specificSyntax="valid Pow 2 3 / valid Pow 2 5 — Calls the lecture function with operation, base and exponent."; specificValues="Pow — Operation argument.\n2 — Base x.\n3, 5 — Exponents y."; break;
+            case "Apply and combine": specificSyntax="apply Pow 2 3 — Evaluates exponentiation through the lecture function."; specificValues="Pow — Operation argument.\n2 — Base x.\n3 — Exponent y."; break;
+            case "Insert descending": specificSyntax="insertDesc 7 [9,5,2] — Inserts one value into an already sorted list."; specificValues="7 — Argument for x.\n[9,5,2] — Sorted input list."; break;
+            case "Insertion sort descending": specificSyntax="insertionSortDesc [2,9,5] — Sorts the entire list."; specificValues="[2,9,5] — Unsorted input."; break;
+            case "Last-pivot quicksort": specificSyntax="quickSortLastPivot [8,3,6] — Sorts a list using last-element pivots."; specificValues="[8,3,6] — Argument for xs."; break;
+            case "Extended tree type": specificSyntax="KnotenExt (BlattExt 3) 5 Leer — Builds a node with a leaf and empty right subtree."; specificValues="3 — Leaf value.\n5 — Root value.\nLeer — Empty right subtree."; break;
+            case "Insert into BST": specificSyntax="insertBST 3 (BlattExt 5) — Inserts into a one-value tree."; specificValues="3 — New value x.\nBlattExt 5 — Existing tree with value y = 5."; break;
+            case "Traverse extended tree": specificSyntax="inOrder (KnotenExt (BlattExt 2) 5 (BlattExt 7)) — Traverses the constructed tree."; specificValues="2, 5, 7 — Left leaf, root and right leaf."; break;
+            case "treeSort": specificSyntax="treeSort [3,1,2,1] — Sorts all elements, including duplicates."; specificValues="[3,1,2,1] — Input list."; break;
+            default: break;
+        }
+        StringBuilder syntax=new StringBuilder("module Main where — Declares the program's entry module.\n");
+        for(String line:files.usage.split("\n")) {
+            if(line.startsWith("import ")) {
+                if(line.contains("hiding (filter)")) syntax.append(line).append(" — Excludes the built-in filter to avoid a name conflict.\n");
+                else if(line.contains("(..")) syntax.append(line).append(" — Imports the named type and all its constructors.\n");
+                else syntax.append(line).append(" — Makes the definition module's exported names available in Main.hs.\n");
+            }
+        }
+        syntax.append("main :: IO () — Type of the program's entry action; IO permits input/output and () means no meaningful returned value.\n");
+        syntax.append("main = — Defines the action to execute.\n");
+        if(files.usage.contains("main = do")) syntax.append("do — Groups the print actions; indentation keeps them in order.\n");
+        syntax.append("print (...) — Evaluates the expression in parentheses and displays its result. Parentheses group the function call before passing it to print.\n");
+        syntax.append(specificSyntax);
+        String vars="main — Named entry action, not an ordinary input variable.\nNo local variables — This Main.hs uses imported names and literal inputs.";
+        if(!specificValues.isEmpty()) vars+="\n"+specificValues;
+        return new String[]{syntax.toString().trim(),vars};
+    }
+
     static String syntax(String code,String notes) {
         if (!code.contains("::")) return notes;
         String extra="";

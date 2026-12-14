@@ -1520,8 +1520,12 @@ public final class MainActivity extends Activity {
             add(root,output,4);
         }
         addRemoteTheoryVisual(exercise,stepIndex);
-        addTheorySection("Syntax", TheoryCode.syntax(snippets.definition,notes[0]));
-        addTheorySection("Variables", notes[1]);
+        boolean hasMain = "Main.hs".equals(snippets.usageName);
+        String[] mainNotes = TheoryCode.usageBreakdown(step,snippets);
+        addTheorySection(hasMain ? "Syntax · Definition" : "Syntax", TheoryCode.definitionSyntax(snippets,notes[0]));
+        if (hasMain) addTheorySection("Syntax · Main.hs", mainNotes[0]);
+        addTheorySection(hasMain ? "Variables · Definition" : "Variables", TheoryCode.definitionVariables(snippets,notes[1]));
+        if (hasMain) addTheorySection("Variables · Main.hs", mainNotes[1]);
         add(root, button("Take quiz", true, () -> {
             stage = 1;
             renderStep();
