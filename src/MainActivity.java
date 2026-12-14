@@ -38,8 +38,8 @@ import java.util.concurrent.Executors;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
-    private static final String[] TABS = {"Work", "Events", "Learn", "Settings"};
-    private static final int[] TAB_ICONS = {1, 7, 2, 4};
+    private static final String[] TABS = {"Work", "Learn", "Settings"};
+    private static final int[] TAB_ICONS = {1, 2, 4};
     private static final String[] OTHER_MODULES = {
         "Mathematik I", "Formale Logik", "Robotik", "Data Science",
         "KI Part 1", "Rechnerarchitektur", "Computing Devices", "Datenbanken"
@@ -49,6 +49,8 @@ public final class MainActivity extends Activity {
     private static final int MAP = 2;
     private static final int PRACTICE = 3;
     private static final int BIG_PROJECT = 4;
+    private static final int DEADLINES = 5;
+    private String deadlineCategory = "Tests";
     // Nonnegative entries identify Learn projects. Negative entries identify Practice/Capstone.
     // Order matches the four exercise groups, without showing material references to the learner.
     private static final int[] PDP_PATH = {1,2,3,4,5,6,-2,7,8,9,10,-3,0,11,12,13,-4,14,15,16,17,-5,-1};
@@ -155,6 +157,10 @@ public final class MainActivity extends Activity {
             else if (restoredPage == MAP) showMap();
             else if ("Practice".equals(savedTab) || restoredPage == PRACTICE) showPracticeHub();
             else if (restoredPage == PROJECTS) showProjects();
+            else if (restoredPage == DEADLINES) {
+                deadlineCategory = saved.getString("deadlineCategory", "Tests");
+                showEvents();
+            }
         }
         if (saved != null && tab.equals("Settings")) {
             int page = saved.getInt("settingsPage", SETTINGS_MAIN);
@@ -169,6 +175,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("tab", tab);
         out.putInt("learnPage", learnPage);
+        out.putString("deadlineCategory", deadlineCategory);
         out.putInt("selectedProject", selectedProject);
         out.putInt("selectedBigProject", selectedBigProject);
         out.putInt("settingsPage", settingsPage);
@@ -357,7 +364,7 @@ public final class MainActivity extends Activity {
 
     private void openTab(String destination) {
         if ("Profile".equals(destination)) destination = "Settings"; // restore older saved navigation state
-        if ("Home".equals(destination) || "Practice".equals(destination)) destination = "Learn";
+        if ("Home".equals(destination) || "Practice".equals(destination) || "Events".equals(destination) || "Deadlines".equals(destination)) destination = "Learn";
         tab = destination;
         exercise = -1;
         switch (destination) {
@@ -376,9 +383,6 @@ public final class MainActivity extends Activity {
                 addCompany(COMPANIES[2], "Software development",
                     "https://jobs.fraunhofer.de/job/Dortmund-Werkstudent-Softwareentwicklung-%26amp%3B-Machine-Learning-%28all-genders%29-44147/1465429033/");
                 break;
-            case "Events":
-                showEvents();
-                return;
             case "Settings":
                 showSettings();
                 return;
@@ -430,16 +434,42 @@ public final class MainActivity extends Activity {
         }
         if (resumed && !eventClocks.isEmpty()) main.postDelayed(eventTick,1000L);
     }
+    private String eventCategory(JSONObject event) {
+        String type = event.optString("type","").trim().toLowerCase(java.util.Locale.ROOT);
+        if (type.contains("exam") || type.contains("klausur") || type.contains("prüfung")) return "Exams";
+        if (type.contains("test")) return "Tests";
+        return "Submissions";
+    }
+
+    private void addDeadlineOverview() {
+        add(root,text("Deadlines",24,foreground,true),0);
+        org.json.JSONArray list=events();
+        long now=System.currentTimeMillis();
+        for(String category:new String[]{"Submissions","Tests","Exams"}) {
+            int upcoming=0;
+            for(int i=0;i<list.length();i++) {
+                JSONObject event=list.optJSONObject(i);
+                if(event!=null && event.optLong("end")>=now && category.equals(eventCategory(event))) upcoming++;
+            }
+            final String selected=category;
+            settingsRow(category,upcoming+" upcoming",() -> {
+                deadlineCategory=selected;
+                showEvents();
+            });
+        }
+    }
+
     private void showEvents() {
-        tab="Events";
+        tab="Learn";
+        learnPage=DEADLINES;
         exercise=-1;
-        screen();
-        add(root,text("Events",29,foreground,true),0);
-        add(root,text("Tests, exams and important dates",15,muted,false),6);
-        add(root,button("+ Add event",true,() -> editEvent(null)),14);
+        screen(this::showModules);
+        add(root,text(deadlineCategory,29,foreground,true),0);
+        add(root,text("Deadlines",15,muted,false),6);
+        add(root,button("+ Add "+("Submissions".equals(deadlineCategory)?"submission":"Tests".equals(deadlineCategory)?"test":"exam"),true,() -> editEvent(null)),14);
         org.json.JSONArray list=events();
         java.util.ArrayList<JSONObject> ordered=new java.util.ArrayList<>();
-        for(int i=0;i<list.length();i++) { JSONObject e=list.optJSONObject(i); if(e!=null) ordered.add(e); }
+        for(int i=0;i<list.length();i++) { JSONObject e=list.optJSONObject(i); if(e!=null && deadlineCategory.equals(eventCategory(e))) ordered.add(e); }
         ordered.sort((a,b) -> Long.compare(a.optLong("start"),b.optLong("start")));
         long now=System.currentTimeMillis();
         boolean upcoming=false, past=false;
@@ -447,7 +477,7 @@ public final class MainActivity extends Activity {
             if(!upcoming) {add(root,text("Upcoming",20,foreground,true),20);upcoming=true;}
             addEventCard(e,now);
         }
-        if(!upcoming) add(root,text("No upcoming events. Add your next test or exam.",15,muted,false),18);
+        if(!upcoming) add(root,text("No upcoming "+deadlineCategory.toLowerCase(java.util.Locale.ROOT)+".",15,muted,false),18);
         for(int i=ordered.size()-1;i>=0;i--) {
             JSONObject e=ordered.get(i);
             if(e.optLong("end")>=now) continue;
@@ -491,10 +521,12 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);
         LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(16));scroll.addView(form);
         android.widget.EditText title=eventField(form,"Title",editing?existing.optString("title"):"","e.g. Mathematics exam");
-        android.widget.EditText type=eventField(form,"Type",editing?existing.optString("type"):"Exam","Test, exam, deadline...");
+        String eventType = "Submissions".equals(deadlineCategory)?"Submission":"Tests".equals(deadlineCategory)?"Test":"Exam";
+        add(form,text("Category: "+deadlineCategory,14,muted,false),6);
         android.widget.EditText location=eventField(form,"Location",editing?existing.optString("location"):"","Campus / room");
-        android.widget.EditText start=eventField(form,"Start (German time)",editing?eventInput(existing.optLong("start")):"","YYYY-MM-DD HH:mm");
-        android.widget.EditText end=eventField(form,"End (German time)",editing?eventInput(existing.optLong("end")):"","YYYY-MM-DD HH:mm");
+        final boolean submission = "Submissions".equals(deadlineCategory);
+        android.widget.EditText start=eventField(form,submission?"Due (German time)":"Start (German time)",editing?eventInput(existing.optLong("start")):"","YYYY-MM-DD HH:mm");
+        android.widget.EditText end=eventField(form,submission?"End (optional)":"End (German time)",editing?eventInput(existing.optLong("end")):"","YYYY-MM-DD HH:mm");
         android.widget.EditText prep=eventField(form,"Prepare at (optional)",editing&&existing.optLong("prep")>0?eventInput(existing.optLong("prep")):"","YYYY-MM-DD HH:mm");
         CheckBox estimated=new CheckBox(this);estimated.setText("End time is estimated");estimated.setTextColor(foreground);estimated.setChecked(editing&&existing.optBoolean("estimatedEnd"));add(form,estimated,6);
         AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(editing?"Edit event":"Add event").setView(scroll).setPositiveButton("Save",null).setNegativeButton("Cancel",null);
@@ -507,12 +539,14 @@ public final class MainActivity extends Activity {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try {
                 String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Enter a title");return;}
-                long from=eventMillis(start.getText().toString()),to=eventMillis(end.getText().toString());
+                long from=eventMillis(start.getText().toString());
+                String ending=end.getText().toString().trim();
+                long to=submission && ending.isEmpty()?from:eventMillis(ending);
                 if(to<from){end.setError("End must be after start");return;}
                 String pre=prep.getText().toString().trim();long ready=pre.isEmpty()?0:eventMillis(pre);
                 if(ready>from){prep.setError("Preparation must be before start");return;}
                 String id=editing?existing.optString("id"):UUID.randomUUID().toString();
-                JSONObject record=new JSONObject().put("id",id).put("title",name).put("type",type.getText().toString().trim())
+                JSONObject record=new JSONObject().put("id",id).put("title",name).put("type",eventType)
                     .put("location",location.getText().toString().trim()).put("start",from).put("end",to).put("prep",ready).put("estimatedEnd",estimated.isChecked());
                 org.json.JSONArray old=events(),next=new org.json.JSONArray();
                 for(int i=0;i<old.length();i++){JSONObject e=old.optJSONObject(i);if(e!=null&&!id.equals(e.optString("id")))next.put(e);}
@@ -551,6 +585,8 @@ public final class MainActivity extends Activity {
         learnPage = MODULES;
         exercise = -1;
         screen();
+        addDeadlineOverview();
+        add(root, text("Learn", 24, foreground, true), 24);
         addLearnLoginWarning();
         addProgressSyncControls();
         LinearLayout pdp = column();
@@ -1091,6 +1127,9 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams identityParams = new LinearLayout.LayoutParams(dp(112), dp(112));
         identityParams.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(identity, identityParams);
+        TextView universityHeading = text("University Information", 20, foreground, true);
+        universityHeading.setGravity(Gravity.CENTER);
+        add(root, universityHeading, 18);
         TextView affiliation = text("Universität Bielefeld\nInformatik Major & Wirtschaftswissenschaften Minor", 15, muted, false);
         affiliation.setGravity(Gravity.CENTER);
         add(root, affiliation, 12);
