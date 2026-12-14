@@ -965,7 +965,7 @@ public final class MainActivity extends Activity {
             sync();
             return;
         }
-        String clientId = state.getString("client", AppConfig.CLIENT_ID);
+        String clientId = AppConfig.CLIENT_ID.isEmpty() ? state.getString("client", "") : AppConfig.CLIENT_ID;
         if (!clientId.isEmpty()) {
             startSignIn(clientId);
             return;

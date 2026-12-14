@@ -53,7 +53,7 @@ jobs:
         env:
           UB_KEYSTORE_BASE64: ${{ secrets.UB_KEYSTORE_BASE64 }}
           UB_KEYSTORE_PASSWORD: ${{ secrets.UB_KEYSTORE_PASSWORD }}
-          UB_OAUTH_CLIENT_ID: ${{ vars.UB_OAUTH_CLIENT_ID }}
+          UB_OAUTH_CLIENT_ID: ${{ secrets.UB_OAUTH_CLIENT_ID || vars.UB_OAUTH_CLIENT_ID }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
