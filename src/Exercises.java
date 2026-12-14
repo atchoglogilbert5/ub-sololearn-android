@@ -90,9 +90,13 @@ final class Exercises {
         new Project("FP04A01","Countdown Game Solver","pdp-countdown-game-solver-fp04a01",new int[]{57,58,59,60,61}),
         new Project("FP04A02","Sorting Simulator","pdp-sorting-simulator-fp04a02",new int[]{62,63,64}),
         new Project("FP04A03","Custom Sorting Toolkit","pdp-custom-sorting-toolkit-fp04a03",new int[]{65,66,67}),
-        new Project("FP04A04","Tree-Based Sorting Engine","pdp-tree-based-sorting-engine-fp04a04",new int[]{68,69,70,71})
+        new Project("FP04A04","Tree-Based Sorting Engine","pdp-tree-based-sorting-engine-fp04a04",new int[]{68,69,70,71}),
+        new Project("FP01A07","Haskell Number Toolkit","pdp-haskell-number-toolkit",new int[]{72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90}),
+        new Project("FP02A05","Data Pipeline Utilities","pdp-data-pipeline-utilities",new int[]{91,92,93,94,95,96,97,98}),
+        new Project("FP03A05","Catalogue Index Toolkit","pdp-catalogue-index-toolkit",new int[]{99,100,101,102,103,104,105,106,107}),
+        new Project("FP04A05","Expression Engine Toolkit","pdp-expression-engine-toolkit",new int[]{108,109,110,111,112,113,114,115,116,117,118,119,120})
     };
-    static final String[] TITLES = join(OLD_TITLES, new String[]{"Return the media title",
+    private static final String[] BASE_TITLES = join(OLD_TITLES, new String[]{"Return the media title",
         "Detect long media",
         "Filter long media recursively",
         "Dice outcomes",
@@ -162,7 +166,7 @@ final class Exercises {
         "Insert into BST",
         "Traverse extended tree",
         "treeSort"});
-    static final String[] FILES = join(OLD_FILES, new String[]{"LibraryTitle.hs",
+    private static final String[] BASE_FILES = join(OLD_FILES, new String[]{"LibraryTitle.hs",
         "LibraryLength.hs",
         "LibraryFilter.hs",
         "FP01A01_1.txt",
@@ -232,7 +236,7 @@ final class Exercises {
         "TreeInsert.hs",
         "ExtendedInOrder.hs",
         "TreeSort.hs"});
-    static final Step[][] STEPS = join(OLD_STEPS, new Step[][]{
+    private static final Step[][] BASE_STEPS = join(OLD_STEPS, new Step[][]{
         {new Step("Return the media title", "A book and a film both have a title. We want one function that gets that title, whichever kind of media we give it.", "name (Person _ n) = n", "Imagine a Person holding an ID and a name. The underscore means we do not need the ID. We keep the name in n and return it.", "Implement titel :: Medium -> String for both Buch and Film.", new String[]{"titel (Buch _ t _) = t\ntitel (Film _ t _) = t", "titel (Buch _ t _) = t"}, 0, "Implement titel :: Medium -> String for both Buch and Film.", "___", "titel (Buch _ t _) = t\ntitel (Film _ t _) = t", "titel (Buch _ t _) = t")},
         {new Step("Detect long media", "A function can answer a yes-or-no question. Here we want to know whether a book title or a film is longer than a certain limit.", "length \"Hello\" > 3\n90 > 120", "Hello has 5 characters, so the first answer is True. The second answer is False. The > sign means strictly greater, not equal.", "Books are long when the title has more than 20 characters; films when duration exceeds 120 minutes.", new String[]{"istLang (Buch _ t _) = length t >= 20\nistLang (Film _ _ m) = m >= 120", "istLang (Buch _ t _) = length t > 20\nistLang (Film _ _ m) = m > 120"}, 1, "Books are long when the title has more than 20 characters; films when duration exceeds 120 minutes.", "___", "istLang (Buch _ t _) = length t > 20\nistLang (Film _ _ m) = m > 120", "istLang (Buch _ t _) = length t >= 20\nistLang (Film _ _ m) = m >= 120")},
         {new Step("Filter long media recursively", "Filtering means keeping only the items that pass a test. Recursion means solving a problem by repeating the same process on a smaller list.", "keep [] = []\nkeep (x:xs)\n  | x > 0 = x : keep xs\n  | otherwise = keep xs", "x is the first item and xs is everything after it. Keep a positive x, skip a negative or zero x, and repeat until the list is empty.", "Define filterLang without using filter.", new String[]{"filterLang [] = []\nfilterLang (m:ms)\n  | istLang m = m : filterLang ms\n  | otherwise = filterLang ms", "filterLang = filter istLang"}, 0, "Define filterLang without using filter.", "___", "filterLang [] = []\nfilterLang (m:ms)\n  | istLang m = m : filterLang ms\n  | otherwise = filterLang ms", "filterLang = filter istLang")},
@@ -242,9 +246,9 @@ final class Exercises {
         {new Step("Transitivity of ≤", "Transitivity means that a relationship can be followed through a middle value.", "2 ≤ 4, 4 ≤ 9\nTherefore 2 ≤ 9", "If the first number is no bigger than the second and the second is no bigger than the third, the first is no bigger than the third.", "Is x ≤ y transitive? Justify.", new String[]{"Yes: x ≤ y and y ≤ z imply x ≤ z.", "No: x ≤ y does not imply y ≤ x."}, 0, "Is x ≤ y transitive? Justify.", "___", "Yes: x ≤ y and y ≤ z imply x ≤ z.", "No: x ≤ y does not imply y ≤ x.")},
         {new Step("Transitivity of ≠", "Not every relationship can be followed through a middle value. To disprove transitivity, one example that breaks the rule is enough.", "Red ≠ Blue\nBlue ≠ Red\nRed = Red", "The first and second colours differ, and so do the second and third. But the first and third are the same.", "Is x ≠ y transitive? Give a counterexample.", new String[]{"Yes: distinct values must stay distinct.", "No: 1 ≠ 2 and 2 ≠ 1, but 1 = 1."}, 1, "Is x ≠ y transitive? Give a counterexample.", "___", "No: 1 ≠ 2 and 2 ≠ 1, but 1 = 1.", "Yes: distinct values must stay distinct.")},
         {new Step("Transitivity of divisibility", "A number is divisible by another if it can be divided with no remainder. You can chain exact divisions.", "20 = 2 × 10\n10 = 5 × 2\n20 = 10 × 2", "If 20 is a multiple of 10, and 10 is a multiple of 2, then 20 is also a multiple of 2.", "Is x divisible by y transitive?", new String[]{"Yes: x = ky and y = lz imply x = klz.", "No: 12 is divisible by 6 and 6 by 3, but not 12 by 3."}, 0, "Is x divisible by y transitive?", "___", "Yes: x = ky and y = lz imply x = klz.", "No: 12 is divisible by 6 and 6 by 3, but not 12 by 3.")},
-        {new Step("Single parameter", "A lambda is a small function without a name. In Haskell, a backslash introduces its input and an arrow points to what it returns.", "\\n -> n * 2", "Give this function 4 and it returns 8. The letter n is just a name for the input.", "Express f(x) = x + 2 as a lambda.", new String[]{"\\x -> x * 2", "\\x -> x + 2"}, 1, "Express f(x) = x + 2 as a lambda.", "___", "\\x -> x + 2", "\\x -> x * 2")},
+        {new Step("Single parameter", "A lambda is an anonymous function (also called an unnamed function). In Haskell, a backslash introduces its input and an arrow points to what it returns. You can assign a lambda to a name or use it directly.", "\\n -> n * 2", "Give this function 4 and it returns 8. The letter n is just a name for the input.", "Express f(x) = x + 2 as a lambda.", new String[]{"\\x -> x * 2", "\\x -> x + 2"}, 1, "Express f(x) = x + 2 as a lambda.", "___", "\\x -> x + 2", "\\x -> x * 2")},
         {new Step("Free variable", "A function can use a value that was defined outside it. Such a value is called a free variable in that function.", "\\n -> n + bonus", "Only n is an input to this lambda. The value bonus must come from the surrounding code.", "Express f(y) = y + x²; x is free.", new String[]{"\\y -> y + x^2", "\\x -> y + x^2"}, 0, "Express f(y) = y + x²; x is free.", "___", "\\y -> y + x^2", "\\x -> y + x^2")},
-        {new Step("Two parameters", "A function can take more than one input. List their names before the arrow and use them in the calculation.", "\\a b -> a - b", "Giving the function 8 and 3 produces 5. The order of the inputs matters.", "Express f(x,y) = y + 3x.", new String[]{"\\x y -> x + 3*y", "\\x y -> y + 3*x"}, 1, "Express f(x,y) = y + 3x.", "___", "\\x y -> y + 3*x", "\\x y -> x + 3*y")},
+        {new Step("Two parameters", "An anonymous function (lambda) can take more than one input. List their names before the arrow, then write the precise calculation from the formula. For example, f(a,b)=a-b becomes a lambda with body a-b.", "\\a b -> a - b", "Giving the function 8 and 3 produces 5. The order of the inputs matters.", "Express f(x,y) = y + 3x.", new String[]{"\\x y -> x + 3*y", "\\x y -> y + 3*x"}, 1, "Express f(x,y) = y + 3x.", "___", "\\x y -> y + 3*x", "\\x y -> x + 3*y")},
         {new Step("Three parameters", "A lambda can combine several inputs in a calculation. Brackets tell Haskell which parts to calculate together.", "\\a b c -> (a+b)*c", "With 2, 3 and 4, first add 2+3, then multiply by 4. The result is 20.", "Express f(x,y,z) = (x+y)(z-x).", new String[]{"\\x y z -> (x+y)*(z-x)", "\\x y z -> (x+y)*(x-z)"}, 0, "Express f(x,y,z) = (x+y)(z-x).", "___", "\\x y z -> (x+y)*(z-x)", "\\x y z -> (x+y)*(x-z)")},
         {new Step("Add three", "Applying a function means giving it a value. Replace its input name with that value and calculate the result.", "(\\n -> n+1) 4\n= 4+1\n= 5", "The 4 after the brackets is the input. Wherever n appears in the function body, put 4 instead.", "Reduce (λx → x+3) 5.", new String[]{"(λx → x+3) 5 → 3+3 → 6", "(λx → x+3) 5 → 5+3 → 8"}, 1, "Reduce (λx → x+3) 5.", "___", "(λx → x+3) 5 → 5+3 → 8", "(λx → x+3) 5 → 3+3 → 6")},
         {new Step("Square three", "The symbol ^ raises a number to a power. A power of 2 means multiplying the number by itself.", "(\\n -> n^2) 4\n= 4^2\n= 16", "Replace n with 4, then multiply 4 by 4. Do not confuse squaring with multiplying by 2.", "Reduce (λx → x²) 3.", new String[]{"(λx → x²) 3 → 3² → 9", "(λx → x²) 3 → 2*3 → 6"}, 0, "Reduce (λx → x²) 3.", "___", "(λx → x²) 3 → 3² → 9", "(λx → x²) 3 → 2*3 → 6")},
@@ -374,6 +378,10 @@ final class Exercises {
         "module TreeInsert where\n\nimport ExtendedTree\ninsertBST :: Ord a => a -> BaumExt a -> BaumExt a\ninsertBST x Leer = BlattExt x\ninsertBST x (BlattExt y)\n  | x <= y = KnotenExt (BlattExt x) y Leer\n  | otherwise = KnotenExt Leer y (BlattExt x)\ninsertBST x (KnotenExt l y r)\n  | x <= y = KnotenExt (insertBST x l) y r\n  | otherwise = KnotenExt l y (insertBST x r)\n",
         "module ExtendedInOrder where\n\nimport ExtendedTree\ninOrder :: BaumExt a -> [a]\ninOrder Leer = []\ninOrder (BlattExt x) = [x]\ninOrder (KnotenExt l x r) = inOrder l ++ [x] ++ inOrder r\n",
         "module TreeSort where\n\nimport ExtendedTree\nimport TreeInsert\nimport ExtendedInOrder\ntreeSort :: Ord a => [a] -> [a]\ntreeSort = inOrder . foldr insertBST Leer\n"};
+    static final String[] TITLES = join(BASE_TITLES, PrerequisiteLessons.titles());
+    static final String[] FILES = join(BASE_FILES, PrerequisiteLessons.files());
+    static final Step[][] STEPS = join(BASE_STEPS, PrerequisiteLessons.steps());
+
     private static <T> T[] join(T[] old, T[] extra) {
         T[] out = java.util.Arrays.copyOf(old, old.length + extra.length);
         System.arraycopy(extra, 0, out, old.length, extra.length);
@@ -384,6 +392,7 @@ final class Exercises {
         throw new IllegalArgumentException("Unknown feature");
     }
     static String source(int index) {
+        if (index >= BASE_TITLES.length) return PrerequisiteLessons.source(index-BASE_TITLES.length);
         if (index >= 2) return SOURCES[index-2];
         if (index == 0) return "module BookId where\n\ntype BookId = Int\n";
         return "module Medium where\n\ntype BookId = Int\n\n"
