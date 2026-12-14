@@ -578,12 +578,46 @@ public final class MainActivity extends Activity {
     }
 
     private void pickProfilePhoto() {
+        new AlertDialog.Builder(this).setTitle("Choose profile picture")
+            .setItems(new String[]{"Samsung Gallery", "Other photo apps", "Files"}, (dialog, which) -> {
+                if (which == 0) {
+                    Intent gallery = new Intent(Intent.ACTION_PICK);
+                    gallery.setDataAndType(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+                    gallery.setPackage("com.sec.android.gallery3d");
+                    gallery.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        startActivityForResult(gallery, PICK_PROFILE_PHOTO);
+                    } catch (ActivityNotFoundException | SecurityException unavailable) {
+                        Toast.makeText(this, "Samsung Gallery unavailable. Choose another photo app.", Toast.LENGTH_SHORT).show();
+                        openPhotoApps();
+                    }
+                } else if (which == 1) {
+                    openPhotoApps();
+                } else {
+                    openPhotoFiles();
+                }
+            }).show();
+    }
+
+    private void openPhotoApps() {
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+        pick.setType("image/*");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(Intent.createChooser(pick, "Select a photo"), PICK_PROFILE_PHOTO);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            openPhotoFiles();
+        }
+    }
+
+    private void openPhotoFiles() {
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         pick.addCategory(Intent.CATEGORY_OPENABLE);
         pick.setType("image/*");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivityForResult(pick, PICK_PROFILE_PHOTO);
-        } catch (ActivityNotFoundException ex) {
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
             Toast.makeText(this, "Image picker is unavailable.", Toast.LENGTH_SHORT).show();
         }
     }
