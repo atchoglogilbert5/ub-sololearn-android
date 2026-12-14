@@ -1473,14 +1473,48 @@ public final class MainActivity extends Activity {
     }
 
     private void showTheory(Exercises.Step step) {
+        String[] notes = TheoryNotes.forTitle(step.title);
         add(root, text(step.theory, 17, foreground, false), 12);
-        add(root, code(step.example), 10);
+        add(root, text("Code and examples", 20, foreground, true), 18);
+        String target = step.starter.replace("___", step.answer);
+        add(root, text("Code to learn / worked solution", 13, blue, true), 7);
+        add(root, code(target), 4);
+        if (!step.example.equals(target)) {
+            add(root, text("Example", 13, blue, true), 10);
+            add(root, code(step.example), 4);
+        }
+        add(root, text(step.explanation, 16, muted, false), 8);
+        if (!notes[2].isEmpty() && !notes[2].equals(target) && !notes[2].equals(step.example)) {
+            add(root, text("Another example", 13, blue, true), 10);
+            add(root, code(notes[2]), 4);
+        }
         addRemoteTheoryVisual(exercise,stepIndex);
-        add(root, text(step.explanation, 16, muted, false), 10);
+        addTheorySection("Syntax", notes[0]);
+        addTheorySection("Variables", notes[1]);
         add(root, button("Take quiz", true, () -> {
             stage = 1;
             renderStep();
         }), 14);
+    }
+
+    private void addTheorySection(String heading, String content) {
+        if (content.isEmpty()) return;
+        add(root, text(heading, 20, foreground, true), 18);
+        LinearLayout section = column();
+        section.setPadding(dp(13), dp(10), dp(13), dp(10));
+        section.setBackground(surface(panel, 12));
+        for (String line : content.split("\\n")) {
+            int divider = line.indexOf(" — ");
+            if (divider < 0) {
+                add(section, text(line, 15, foreground, false), 4);
+                continue;
+            }
+            TextView token = text(line.substring(0, divider), 15, blue, true);
+            token.setTypeface(weightedFont(codingFont, true));
+            add(section, token, 8);
+            add(section, text(line.substring(divider + 3), 15, foreground, false), 2);
+        }
+        add(root, section, 6);
     }
 
     private void clearTheoryImage() {
@@ -1496,7 +1530,7 @@ public final class MainActivity extends Activity {
         if (feature<0 || feature>=72) return;
         final LinearLayout target=root;
         final LinearLayout holder=column();
-        add(holder,text("Visual example",14,blue,true),0);
+        add(holder,text("Diagram",20,foreground,true),0);
         final TextView message=text("Loading diagram…",13,muted,false);
         add(holder,message,5);
         add(root,holder,12);
