@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
             View icon = destination.equals("Profile") && avatarBitmap != null
-                ? avatar(28, 0xff344a67) : new NavigationIcon(this, i, 0xffb3c5e5);
+                ? avatar(28, 0xff3d4654) : new NavigationIcon(this, i, 0xffd0d6df);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
