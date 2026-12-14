@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
     private Typeface codingFont;
     private boolean darkMode;
     private int settingsPage;
-    private static final int SETTINGS_MAIN = 0, SETTINGS_CONNECTIONS = 1, SETTINGS_DISPLAY = 2;
+    private static final int SETTINGS_MAIN = 0, SETTINGS_CONNECTIONS = 1, SETTINGS_DISPLAY = 2, SETTINGS_QUICK_LINKS = 3;
     private int background;
     private int panel;
     private int foreground;
@@ -137,6 +137,7 @@ public final class MainActivity extends Activity {
             int page = saved.getInt("settingsPage", SETTINGS_MAIN);
             if (page == SETTINGS_CONNECTIONS) showConnections();
             else if (page == SETTINGS_DISPLAY) showDisplay();
+            else if (page == SETTINGS_QUICK_LINKS) showQuickLinks();
         }
         if (!connected() && state.contains("pendingAuth")) restoreSignIn();
     }
@@ -540,8 +541,7 @@ public final class MainActivity extends Activity {
         add(root, text("Settings", 24, foreground, true), 24);
         settingsRow("Connections", connected() ? "GitHub connected · Gmail" : "GitHub · Gmail", this::showConnections);
         settingsRow("Display", displayName(), this::showDisplay);
-        add(root, text("Quick links", 20, foreground, true), 24);
-        settingsRow("Artifacts", "Download APK builds", this::openApkArtifacts);
+        settingsRow("Quick links", "Artifacts and useful links", this::showQuickLinks);
         renderSync();
     }
 
@@ -605,6 +605,14 @@ public final class MainActivity extends Activity {
         });
         add(root, choices, 12);
         add(root, text("Follow phone automatically uses Android’s current light or dark appearance.", 13, muted, false), 12);
+        renderSync();
+    }
+
+    private void showQuickLinks() {
+        settingsPage = SETTINGS_QUICK_LINKS;
+        screen(this::showSettings);
+        add(root, text("Quick links", 29, foreground, true), 0);
+        settingsRow("Artifacts", "Download APK builds", this::openApkArtifacts);
         renderSync();
     }
 
