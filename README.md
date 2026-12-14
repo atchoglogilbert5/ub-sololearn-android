@@ -31,3 +31,7 @@ Version 0.4.6 updates Home to an open house outline and replaces the Profile nav
 ## Typography (0.4.10)
 
 Oxanium is used for headings and controls, JetBrains Mono for body text and code. Both fonts are bundled for offline use under the SIL Open Font License 1.1; license notices are in `res/raw`. System font fallbacks remain available.
+
+## Settings (0.4.14)
+
+Connections opens GitHub and Gmail controls. Display offers Follow phone, Light, or Dark appearance, saved locally; the existing dark appearance remains the default. APK downloads remain at the bottom of Settings. Gmail authorization is not implemented.

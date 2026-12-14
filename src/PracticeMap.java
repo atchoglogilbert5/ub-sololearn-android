@@ -24,7 +24,7 @@ final class PracticeMap extends FrameLayout {
     private final Paint lane;
     private final Path path = new Path();
 
-    PracticeMap(Context context, boolean[] completed, int green, int text, int muted,
+    PracticeMap(Context context, boolean[] completed, int green, int text, int muted, int background, boolean darkMode,
             IntConsumer onSelect) {
         super(context);
         boolean finished = completed[0] && completed[1];
@@ -66,7 +66,7 @@ final class PracticeMap extends FrameLayout {
             shadowParams.topMargin = dp(5);
             markerFrame.addView(shadow, shadowParams);
             TextView marker = label(completed[i] ? "✓" : String.valueOf(i + 1), 21,
-                completed[i] ? 0xff051300 : next ? 0xff021429 : 0xffc6d9f3, true);
+                completed[i] ? (darkMode ? 0xff051300 : 0xffffffff) : next ? 0xff021429 : 0xffc6d9f3, true);
             marker.setGravity(Gravity.CENTER);
             int fill = completed[i] ? green : next ? 0xff419eff : 0xff142238;
             GradientDrawable markerBackground = shape(fill, 30);
@@ -79,7 +79,7 @@ final class PracticeMap extends FrameLayout {
             labels.setOrientation(LinearLayout.VERTICAL);
             labels.setGravity(right ? Gravity.RIGHT : Gravity.LEFT);
             labels.setPadding(0, dp(3), 0, dp(3));
-            labels.setBackgroundColor(0xff000000);
+            labels.setBackgroundColor(background);
             TextView title = label(Exercises.TITLES[i], 15, text, true);
             TextView status = label(subtitle, 12, muted, false);
             title.setMaxWidth(dp(160));

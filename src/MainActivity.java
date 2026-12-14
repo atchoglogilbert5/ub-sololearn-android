@@ -8,6 +8,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -27,6 +28,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -49,6 +52,9 @@ public final class MainActivity extends Activity {
     private static final String[] COMPANIES = {"adesso", "Capgemini", "Fraunhofer ISST"};
     private Typeface gamingFont;
     private Typeface codingFont;
+    private boolean darkMode;
+    private int settingsPage;
+    private static final int SETTINGS_MAIN = 0, SETTINGS_CONNECTIONS = 1, SETTINGS_DISPLAY = 2;
     private int background;
     private int panel;
     private int foreground;
@@ -87,21 +93,30 @@ public final class MainActivity extends Activity {
     private final Runnable retry = this::sync;
 
     @Override public void onCreate(Bundle saved) {
+        state = getSharedPreferences("practice", MODE_PRIVATE);
+        String display = state.getString("displayMode", "dark");
+        darkMode = "system".equals(display)
+            ? (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            : !"light".equals(display);
+        int themeId = getResources().getIdentifier(darkMode ? "AppTheme" : "AppThemeLight", "style", getPackageName());
+        if (themeId != 0) setTheme(themeId);
         super.onCreate(saved);
         gamingFont = loadFont("oxanium", Typeface.create("sans-serif-condensed", Typeface.NORMAL));
         codingFont = loadFont("jetbrains_mono", Typeface.MONOSPACE);
-        background = 0xff000000;
-        panel = 0xff0e1725;
-        foreground = 0xfff5f5f5;
-        muted = 0xffa0afc4;
-        blue = 0xff419eff;
-        green = 0xff84e34d;
-        errorColor = 0xffff9292;
-        buttonInk = 0xff021429;
-        routeColor = 0xff202f45;
+        background = darkMode ? 0xff000000 : 0xfff7f9fc;
+        panel = darkMode ? 0xff0e1725 : 0xffe6edf6;
+        foreground = darkMode ? 0xfff5f5f5 : 0xff142237;
+        muted = darkMode ? 0xffa0afc4 : 0xff475b73;
+        blue = darkMode ? 0xff419eff : 0xff005cbd;
+        green = darkMode ? 0xff84e34d : 0xff287916;
+        errorColor = darkMode ? 0xffff9292 : 0xffad2828;
+        buttonInk = darkMode ? 0xff021429 : 0xffffffff;
+        routeColor = darkMode ? 0xff202f45 : 0xffc7d4e5;
         getWindow().setStatusBarColor(background);
         getWindow().setNavigationBarColor(background);
-        state = getSharedPreferences("practice", MODE_PRIVATE);
+        int flags = getWindow().getDecorView().getSystemUiVisibility();
+        int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(darkMode ? flags & ~lightBars : flags | lightBars);
         github = new GitHub(state);
         profilePhoto = new ProfilePhoto(getFilesDir());
         avatarBitmap = profilePhoto.load();
@@ -118,6 +133,11 @@ public final class MainActivity extends Activity {
             if (restoredPage == MAP && projectStarted()) showMap();
             else if (restoredPage == PROJECTS) showProjects();
         }
+        if (saved != null && tab.equals("Settings")) {
+            int page = saved.getInt("settingsPage", SETTINGS_MAIN);
+            if (page == SETTINGS_CONNECTIONS) showConnections();
+            else if (page == SETTINGS_DISPLAY) showDisplay();
+        }
         if (!connected() && state.contains("pendingAuth")) restoreSignIn();
     }
 
@@ -125,6 +145,7 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putString("tab", tab);
         out.putInt("learnPage", learnPage);
+        out.putInt("settingsPage", settingsPage);
     }
 
     @Override protected void onResume() {
@@ -187,7 +208,7 @@ public final class MainActivity extends Activity {
             logo.setLetterSpacing(-2f / 23f);
             logo.setIncludeFontPadding(false);
             GradientDrawable logoFrame = surface(background, 12);
-            logoFrame.setStroke(dp(1), 0xff314967);
+            logoFrame.setStroke(dp(1), darkMode ? 0xff314967 : 0xffb4c6df);
             logo.setBackground(logoFrame);
             header.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         } else {
@@ -225,7 +246,7 @@ public final class MainActivity extends Activity {
             LinearLayout item = column();
             item.setGravity(Gravity.CENTER);
             item.setMinimumHeight(dp(50));
-            View icon = new NavigationIcon(this, i, 0xffd0d6df);
+            View icon = new NavigationIcon(this, i, darkMode ? 0xffd0d6df : foreground);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
             item.setContentDescription(destination);
@@ -471,7 +492,7 @@ public final class MainActivity extends Activity {
         progressDetails.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         progressDetails.addView(text(count * 100 / completed.length + "%", 12, muted, false));
         add(root, progressDetails, 4);
-        PracticeMap map = new PracticeMap(this, completed, green, foreground, muted, this::showExercise);
+        PracticeMap map = new PracticeMap(this, completed, green, foreground, muted, background, darkMode, this::showExercise);
         LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(-1, -2);
         mapParams.gravity = Gravity.CENTER_HORIZONTAL;
         mapParams.topMargin = dp(16);
@@ -487,6 +508,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showSettings() {
+        settingsPage = SETTINGS_MAIN;
         screen();
         FrameLayout identity = avatar(112, routeColor);
         identity.setContentDescription(avatarBitmap == null ? "Upload profile picture" : "Change profile picture");
@@ -515,6 +537,85 @@ public final class MainActivity extends Activity {
         addProfileMetric(counts, projectStarted() ? 1 : 0, "Projects\nstarted");
         addProfileMetric(counts, applications, "Companies applied to");
         add(root, counts, 16);
+        add(root, text("Settings", 24, foreground, true), 24);
+        settingsRow("Connections", connected() ? "GitHub connected · Gmail" : "GitHub · Gmail", this::showConnections);
+        settingsRow("Display", displayName(), this::showDisplay);
+        add(root, button("APK Artifacts", false, this::openApkArtifacts), 18);
+        renderSync();
+    }
+
+    private void settingsRow(String label, String detail, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
+        row.setMinimumHeight(dp(66));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x334885ec), surface(panel, 14), null));
+        LinearLayout labels = column();
+        add(labels, text(label, 18, foreground, true), 0);
+        add(labels, text(detail, 12, muted, false), 3);
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(text("›", 28, blue, false));
+        row.setFocusable(true);
+        row.setContentDescription(label + ", " + detail);
+        row.setOnClickListener(v -> action.run());
+        add(root, row, 8);
+    }
+
+    private String displayName() {
+        String mode = state.getString("displayMode", "dark");
+        return "system".equals(mode) ? "Follow phone" : "light".equals(mode) ? "Light" : "Dark";
+    }
+
+    private void showDisplay() {
+        settingsPage = SETTINGS_DISPLAY;
+        screen(this::showSettings);
+        add(root, text("Display", 29, foreground, true), 0);
+        add(root, text("Appearance", 20, foreground, true), 18);
+        RadioGroup choices = new RadioGroup(this);
+        choices.setOrientation(RadioGroup.VERTICAL);
+        choices.setPadding(dp(10), dp(8), dp(10), dp(8));
+        choices.setBackground(surface(panel, 16));
+        String[] names = {"Follow phone", "Light", "Dark"};
+        String[] values = {"system", "light", "dark"};
+        int selected = -1;
+        String current = state.getString("displayMode", "dark");
+        for (int i = 0; i < names.length; i++) {
+            RadioButton radio = new RadioButton(this);
+            radio.setId(View.generateViewId());
+            radio.setTag(values[i]);
+            radio.setText(names[i]);
+            radio.setTextColor(foreground);
+            radio.setTextSize(16);
+            radio.setTypeface(weightedFont(gamingFont, false));
+            radio.setButtonTintList(ColorStateList.valueOf(blue));
+            radio.setMinHeight(dp(54));
+            choices.addView(radio, new RadioGroup.LayoutParams(-1, -2));
+            if (values[i].equals(current)) selected = radio.getId();
+        }
+        choices.check(selected);
+        choices.setOnCheckedChangeListener((group, id) -> {
+            View selectedView = group.findViewById(id);
+            if (selectedView == null) return;
+            String value = (String) selectedView.getTag();
+            if (!value.equals(state.getString("displayMode", "dark"))) {
+                if (state.edit().putString("displayMode", value).commit()) recreate();
+                else Toast.makeText(this, "Could not save display setting.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        add(root, choices, 12);
+        add(root, text("Follow phone automatically uses Android’s current light or dark appearance.", 13, muted, false), 12);
+        renderSync();
+    }
+
+    private void refreshSettings() {
+        if (settingsPage == SETTINGS_CONNECTIONS) showConnections();
+        else if (settingsPage == SETTINGS_MAIN) showSettings();
+    }
+
+    private void showConnections() {
+        settingsPage = SETTINGS_CONNECTIONS;
+        screen(this::showSettings);
+        add(root, text("Connections", 29, foreground, true), 0);
         LinearLayout githubCard = column();
         githubCard.setBackground(surface(panel, 18));
         githubCard.setPadding(dp(18), dp(16), dp(18), dp(16));
@@ -537,7 +638,6 @@ public final class MainActivity extends Activity {
         add(gmailCard, text("Not connected · Gmail authorization isn’t configured for this build.",
             15, muted, false), 6);
         add(gmailCard, button("Open Gmail", false, () -> open("https://mail.google.com/")), 10);
-        add(root, button("APK Artifacts", false, this::openApkArtifacts), 18);
         renderSync();
     }
 
@@ -635,7 +735,7 @@ public final class MainActivity extends Activity {
                 main.post(() -> {
                     if (isDestroyed()) return;
                     avatarBitmap = updated;
-                    if (tab.equals("Settings")) showSettings();
+                    if (tab.equals("Settings")) refreshSettings();
                     sync();
                 });
             } catch (IOException | RuntimeException ex) {
@@ -734,7 +834,7 @@ public final class MainActivity extends Activity {
     }
 
     private TextView code(String value) {
-        TextView snippet = text(value, 15, 0xffb5d8ff, false);
+        TextView snippet = text(value, 15, darkMode ? 0xffb5d8ff : 0xff194d86, false);
         snippet.setTypeface(weightedFont(codingFont, false));
         snippet.setPadding(dp(13), dp(12), dp(13), dp(12));
         snippet.setBackground(surface(panel, 12));
@@ -804,8 +904,8 @@ public final class MainActivity extends Activity {
         else if (!syncError.isEmpty()) syncLabel.setText(syncError
             + (pendingCount > 0 ? " " + pendingCount + " saved for upload." : ""));
         else if (!connected()) syncLabel.setText(pendingCount == 0
-            ? "Connect GitHub in Settings to create the project repo and upload code."
-            : pendingCount + " saved for upload. Connect GitHub in Settings.");
+            ? "Connect GitHub in Settings → Connections to create the project repo and upload code."
+            : pendingCount + " saved for upload. Connect GitHub in Settings → Connections.");
         else if (inProfile && progressSynced) syncLabel.setText("Study progress backed up to private GitHub repository.");
         else if (!projectStarted()) syncLabel.setText("Start Library Management in Learn to create its repo.");
         else if (pendingCount > 0) syncLabel.setText(pendingCount + " saved for upload.");
@@ -1063,10 +1163,10 @@ public final class MainActivity extends Activity {
                 progressSynced = backupOK;
                 if (cloudPhoto != null) {
                     avatarBitmap = cloudPhoto;
-                    if (tab.equals("Settings") && !refresh) showSettings();
+                    if (tab.equals("Settings") && !refresh) refreshSettings();
                 }
                 if (refresh) {
-                    if (tab.equals("Settings")) showSettings();
+                    if (tab.equals("Settings")) refreshSettings();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == MAP) showMap();
                     else if (exercise < 0 && tab.equals("Learn") && learnPage == PROJECTS) showProjects();
                     else if (exercise < 0 && tab.equals("Practice")) openTab("Practice");

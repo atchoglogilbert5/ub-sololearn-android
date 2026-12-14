@@ -3,4 +3,10 @@
         <item name="android:colorAccent">#419EFF</item>
         <item name="android:windowBackground">#000000</item>
     </style>
+    <style name="AppThemeLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#005CBD</item>
+        <item name="android:windowBackground">#F7F9FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
 </resources>
