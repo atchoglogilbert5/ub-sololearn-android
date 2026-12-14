@@ -2,7 +2,7 @@ package com.ub.sololearn;
 final class RevisionPdp {
     static BigProjects.Project[] create() {
         return new BigProjects.Project[]{
-        new BigProjects.Project("pdp-capstone-r2", "Prinzipien der Programmierung", "Functional Programming Lab", "FunctionalLab.hs", "Combine the number toolkit, data pipeline, media catalogue and puzzle/sorting engine into one pure Haskell library with worked examples.", new BigProjects.Block[]{
+        new BigProjects.Project("pdp-capstone-r2", "Prinzipien der Programmierung", "Functional Programming Lab", "FunctionalLab.hs", "Bring your skills together in one functional programming lab: build a Haskell library spanning number puzzles, data pipelines, media catalogues and sorting.", new BigProjects.Block[]{
             new BigProjects.Block("Complete the six possible die outcomes.", "module FunctionalLab where\n\ndice :: [Int]\ndice = [1,2,3,4,5,{{}}]", "6", "0"),
             new BigProjects.Block("Return the square of the supplied integer.", "square :: Int -> Int\nsquare = \\n -> {{}}", "n^2", "2*n"),
             new BigProjects.Block("For these two numbers, return their nonnegative difference.", "distance :: Int -> Int -> Int\ndistance x y\n  | x > y = x-y\n  | otherwise = {{}}", "y-x", "x-y"),
@@ -96,7 +96,7 @@ final class RevisionPdp {
             new BigProjects.Block("Predict the original total and the cleaned total for [1,-2,99,4].", "readingTotalsExample :: ((Int,Int),(Int,Int))\nreadingTotalsExample = (readingTotals [1,-2,99,4], {{}})", "(102,5)", "(104,5)"),
             new BigProjects.Block("Predict the two matching addition results, retaining both copies.", "puzzleRankExample :: ([Int],[Int])\npuzzleRankExample = (treeRankedPuzzle 2 3 5, {{}})", "[5,5]", "[5]")
         }),
-        new BigProjects.Project("pdp-practice-1-r2", "Prinzipien der Programmierung", "Number & Logic Workshop", "NumberWorkshop.hs", "A pure Haskell number and logic toolkit, combining the original number, lambda, signature, pattern and XOR lessons.", new BigProjects.Block[]{
+        new BigProjects.Project("pdp-practice-1-r2", "Prinzipien der Programmierung", "Number & Logic Workshop", "NumberWorkshop.hs", "Put your first Haskell skills to work: craft a number and logic workshop with reusable functions, patterns and digital logic.", new BigProjects.Block[]{
             new BigProjects.Block("Complete the six possible die outcomes.", "module NumberWorkshop where\n\ndice :: [Int]\ndice = [1,2,3,4,5,{{}}]", "6", "0"),
             new BigProjects.Block("Return the square of the supplied integer.", "square :: Int -> Int\nsquare = \\n -> {{}}", "n^2", "2*n"),
             new BigProjects.Block("For these two numbers, return their nonnegative difference.", "distance :: Int -> Int -> Int\ndistance x y\n  | x > y = x-y\n  | otherwise = {{}}", "y-x", "x-y"),
@@ -117,7 +117,7 @@ final class RevisionPdp {
             new BigProjects.Block("Evaluate the formula on inputs 2 and 5, and put the correct expected result in the pair.", "formulaExample :: (Int,Int)\nformulaExample = makePair (formula 2 5) {{}}", "11", "10"),
             new BigProjects.Block("Is the distance condition True for the pair (7,4)?", "distanceExample :: (Bool,Bool)\ndistanceExample = makePair (threeApart (7,4)) {{}}", "True", "False")
         }),
-        new BigProjects.Project("pdp-practice-2-r2", "Prinzipien der Programmierung", "Data Cleaning Pipeline", "DataPipeline.hs", "Build a cleaning and analysis pipeline using only previously learned recursion, predicates, lambdas, folds and tuples.", new BigProjects.Block[]{
+        new BigProjects.Project("pdp-practice-2-r2", "Prinzipien der Programmierung", "Data Cleaning Pipeline", "DataPipeline.hs", "Turn messy lists into useful results: combine recursive cleaning, predicates and folds in your own data pipeline.", new BigProjects.Block[]{
             new BigProjects.Block("Use the recursive factorial rule for positive n.", "module DataPipeline where\n\nfactorial :: Int -> Int\nfactorial 0 = 1\nfactorial n = n * factorial ({{}})", "n-1", "n+1"),
             new BigProjects.Block("Remove every occurrence of the specified value, continuing on the remaining list.", "removeElem :: Eq a => a -> [a] -> [a]\nremoveElem _ [] = []\nremoveElem a (x:xs)\n  | a == x = {{}} \n  | otherwise = x : removeElem a xs", "removeElem a xs", "xs"),
             new BigProjects.Block("After comparing the first two items, compare both remaining lists.", "countEqual :: Eq a => [a] -> [a] -> Int\ncountEqual [] _ = 0\ncountEqual _ [] = 0\ncountEqual (x:xs) (y:ys) =\n  (if x == y then 1 else 0) + {{}}", "countEqual xs ys", "countEqual (x:xs) ys"),
@@ -137,7 +137,7 @@ final class RevisionPdp {
             new BigProjects.Block("Predict the total of the cleaned readings.", "totalExample :: (Int,Int)\ntotalExample = (cleanTotal [1,-2,99,4], {{}})", "5", "104"),
             new BigProjects.Block("Predict the pair of subtraction-fold results for [1,2,3].", "foldExample :: ((Int,Int),(Int,Int))\nfoldExample = (foldDifference [1,2,3], {{}})", "(2,-6)", "(-6,2)")
         }),
-        new BigProjects.Project("pdp-practice-3-r2", "Prinzipien der Programmierung", "Smart Media Catalogue", "MediaCatalogue.hs", "Build a media catalogue and verify an existing ID tree; combine custom types, recursion, traversals, composition and comprehensions.", new BigProjects.Block[]{
+        new BigProjects.Project("pdp-practice-3-r2", "Prinzipien der Programmierung", "Smart Media Catalogue", "MediaCatalogue.hs", "Create a smart media catalogue: organize your collection, query its contents and validate the tree behind its index.", new BigProjects.Block[]{
             new BigProjects.Block("Make BookId an alias for Int.", "module MediaCatalogue where\n\ntype BookId = {{}}", "Int", "String"),
             new BigProjects.Block("Declare books and films, with display support as taught.", "data Medium = Buch BookId String String\n            | Film Int String Int\n            deriving ({{}})", "Show", "Eq"),
             new BigProjects.Block("Extract the title stored in the Film constructor.", "titel :: Medium -> String\ntitel (Buch _ t _) = t\ntitel (Film _ t _) = {{}}", "t", "\"Film\""),
@@ -162,7 +162,7 @@ final class RevisionPdp {
             new BigProjects.Block("The catalogue index has smaller IDs on the left and larger IDs on the right. Predict istBST.", "indexValid :: (Bool,Bool)\nindexValid = (istBST catalogueIndex, {{}})", "True", "False"),
             new BigProjects.Block("Predict the zero-based position of Journey in sample.", "searchExample :: ([Int],[Int])\nsearchExample = (titlePositions \"Journey\" sample, {{}})", "[1]", "[2]")
         }),
-        new BigProjects.Project("pdp-practice-4-r2", "Prinzipien der Programmierung", "Puzzle Solver & Ranking Engine", "PuzzleEngine.hs", "Build a two-number puzzle and ranking library using the taught power-operation rules, comprehensions and sorting algorithms. No unseen lecture solver helpers.", new BigProjects.Block[]{
+        new BigProjects.Project("pdp-practice-4-r2", "Prinzipien der Programmierung", "Puzzle Solver & Ranking Engine", "PuzzleEngine.hs", "Build a puzzle and ranking engine: explore number combinations, validate power operations, and sort results with your own algorithms.", new BigProjects.Block[]{
             new BigProjects.Block("Add the power constructor to the operations used in this two-number puzzle.", "module PuzzleEngine where\n\ndata Op = Add | Mul | {{}}", "Pow", "Film"),
             new BigProjects.Block("Display Pow using the power symbol.", "instance Show Op where\n  show Add = \"+\"\n  show Mul = \"*\"\n  show Pow = {{}}", "\"^\"", "\"*\""),
             new BigProjects.Block("Allow exponent four as well as two and three.", "valid :: Op -> Int -> Int -> Bool\nvalid Add _ _ = True\nvalid Mul _ _ = True\nvalid Pow x y = x > 1 && y >= 2 && y {{}} 4", "<=", "<"),

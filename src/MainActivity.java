@@ -595,6 +595,7 @@ public final class MainActivity extends Activity {
         BigProjects.Project data=BigProjects.PROJECTS[p];
         int done=bigCount(data), total=data.blocks.length;
         add(root,text(data.title,23,foreground,true),0);
+        add(root,text(data.goal,15,muted,false),6);
         add(root,text(done+"/"+total+" blanks · "+data.lines(done)+"/"+data.lines(total)+" lines",13,muted,false),6);
         add(root,progressBar(done,total),5);
         if (done==total) {
@@ -827,6 +828,34 @@ public final class MainActivity extends Activity {
         renderSync();
     }
 
+    private String projectDescription(Exercises.Project project) {
+        switch (project.id) {
+            case "FP03A01": return "Build a mini library catalogue: give books identities, model media, and find the titles worth your time.";
+            case "FP01A01": return "Roll virtual dice, generate number combinations, and investigate the hidden rules behind mathematical relations.";
+            case "FP01A02": return "Unlock the power of anonymous functions: combine inputs and build flexible formulas with lambdas.";
+            case "FP01A03": return "Become a human expression engine: simplify nested lambdas, compute results, and avoid variable-capture traps.";
+            case "FP01A04": return "Build a type-safe toolbox of small functions that transform numbers, lists, and pairs.";
+            case "FP01A05": return "Turn coordinates into decisions: classify points using conditions, patterns, and guards.";
+            case "FP01A06": return "Engineer a tiny digital logic switch with XOR truth tables and pattern matching.";
+            case "FP02A01": return "Unravel factorials one recursive call at a time and see how a complex calculation breaks into simple steps.";
+            case "FP02A02": return "Clean messy lists and compare them position by position with recursive algorithms.";
+            case "FP02A03": return "Debug a broken filter, trace its failure, and make it safe even when the data runs out.";
+            case "FP02A04": return "Create a list analytics toolkit that totals, validates, and filters data using recursion and folds.";
+            case "FP03A02": return "Explore a branching search tree, walk its nodes in different orders, and verify its ordering.";
+            case "FP03A03": return "Generate squares, products, and clever number pairs with powerful list comprehensions.";
+            case "FP03A04": return "Extract meaningful patterns from lists: find positions, transform values, and select matching pairs.";
+            case "FP04A01": return "Take on the Countdown numbers puzzle: model expressions, extend the rules with powers, and verify valid solutions.";
+            case "FP04A02": return "See sorting algorithms in action, follow their partitions and insertions, and discover their best and worst inputs.";
+            case "FP04A03": return "Build your own descending sorting algorithms and experiment with a last-element pivot.";
+            case "FP04A04": return "Grow a binary search tree, traverse its branches, and turn it into a sorting engine.";
+            case "FP01A07": return "Build a number-processing toolkit from core Haskell concepts.";
+            case "FP02A05": return "Create reusable utilities for cleaning and processing data.";
+            case "FP03A05": return "Explore the foundations of indexing and retrieving catalogue data.";
+            case "FP04A05": return "Explore expression trees and the rules behind a puzzle-solving engine.";
+            default: return project.title;
+        }
+    }
+
     private void addProjectCard(int p) {
         Exercises.Project data=Exercises.PROJECTS[p];
         int done=projectCompletedFeatures(p), total=data.features.length;
@@ -846,6 +875,7 @@ public final class MainActivity extends Activity {
         titleRow.addView(text(data.title, 20, foreground, true),new LinearLayout.LayoutParams(0,-2,1));
         titleRow.addView(text(done + "/" + total + (unlocked ? " ›" : " 🔒"),16,unlocked ? moduleStatusColor(done,total) : muted,true));
         add(project,titleRow,0);
+        add(project,text(projectDescription(data),14,muted,false),6);
         if (!unlocked) add(project,text("Locked",12,muted,false),3);
         add(project,progressBar(done,total),8);
         add(root,project,10);
@@ -869,6 +899,7 @@ public final class MainActivity extends Activity {
         screen(this::showProjects);
         Exercises.Project data = Exercises.PROJECTS[selectedProject];
         add(root, text(data.title, 29, foreground, true), 0);
+        add(root, text(projectDescription(data), 15, muted, false), 8);
         boolean[] completed = new boolean[data.features.length];
         String[] names = new String[data.features.length];
         int count = 0;

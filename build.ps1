@@ -44,7 +44,7 @@ $aligned = Join-Path $build 'aligned.apk'
 $res = Join-Path $PSScriptRoot 'res'
 $compiled = Join-Path $build 'resources.zip'
 & (Join-Path $tools 'aapt2.exe') compile --dir $res -o $compiled
-& (Join-Path $tools 'aapt2.exe') link -I $platform --manifest $manifest --version-code 59 --version-name '0.4.39' -o $unsigned $compiled
+& (Join-Path $tools 'aapt2.exe') link -I $platform --manifest $manifest --version-code 60 --version-name '0.4.40' -o $unsigned $compiled
 & (Join-Path $jdk 'jar.exe') uf $unsigned -C $build classes.dex
 & (Join-Path $tools 'zipalign.exe') -f -p 4 $unsigned $aligned
 if (-not (Test-Path -LiteralPath $signingKey -PathType Leaf)) {
