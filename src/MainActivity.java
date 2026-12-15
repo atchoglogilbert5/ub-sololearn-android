@@ -270,7 +270,7 @@ public final class MainActivity extends Activity {
             back.setOnClickListener(view -> navigateBack.run());
             header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
         }
-        TextView appTitle = text("SoloLearn", 21, foreground, true);
+        TextView appTitle = text("UB Learn App", 21, foreground, true);
         appTitle.setGravity(Gravity.CENTER);
         appTitle.setSingleLine(true);
         appTitle.setTypeface(weightedFont(gamingFont, true));
@@ -653,7 +653,7 @@ public final class MainActivity extends Activity {
             add(catalog, row, 0);
         }
         add(root, catalog, 10);
-        add(root, text("Counts reflect projects available in SoloLearn.", 12, muted, false), 8);
+        add(root, text("Counts reflect projects available in UB Learn App.", 12, muted, false), 8);
         renderSync();
     }
 
@@ -1840,7 +1840,7 @@ public final class MainActivity extends Activity {
         String code = currentCode;
         authorizationDialog = new AlertDialog.Builder(this).setTitle("Authorize on GitHub")
             .setMessage("Enter this code on GitHub: " + code
-                + "\n\nApprove access as AG5, then switch back to UB Sololearn.")
+                + "\n\nApprove access as AG5, then switch back to UB Learn App.")
             .setPositiveButton("Copy code and open GitHub", (dialog, which) -> {
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
                     .setPrimaryClip(ClipData.newPlainText("GitHub device code", code));
