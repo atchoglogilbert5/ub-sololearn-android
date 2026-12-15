@@ -1193,6 +1193,16 @@ public final class MainActivity extends Activity {
         settingsRow("Connections", connected() ? "GitHub connected · Gmail" : "GitHub · Gmail", this::showConnections);
         settingsRow("Display", displayName(), this::showDisplay);
         settingsRow("Quick links", "Artifacts and useful links", this::showQuickLinks);
+        add(root, text("App development", 20, foreground, true), 24);
+        LinearLayout development = column();
+        development.setPadding(dp(16), dp(12), dp(16), dp(12));
+        development.setBackground(surface(panel, 14));
+        java.time.LocalDate began = java.time.LocalDate.of(2026, 12, 14);
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin"));
+        long day = Math.max(1L, java.time.temporal.ChronoUnit.DAYS.between(began, today) + 1L);
+        add(development, text("Development day " + day, 24, blue, true), 0);
+        add(development, text("Since 14 December 2026 · Calendar days", 13, muted, false), 5);
+        add(root, development, 8);
         renderSync();
     }
 
